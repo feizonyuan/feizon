@@ -5,7 +5,6 @@ import { BodycamRig, EYE } from './bodycamRig';
 import { createPost, postUniforms } from './postProcessing';
 import { AudioSystem } from './audioSystem';
 import { Hud } from './hud';
-import { Entity } from './entity';
 import { Game, SHOTS } from './game';
 import { Cctv } from './cctv';
 import { Menu } from './menu';
@@ -37,15 +36,13 @@ async function boot() {
   const level = new Level(scene);
   const city = buildCity(scene);
   level.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  const entity = new Entity(scene);
-  entity.group.traverse((o) => { o.castShadow = true; });
 
   const rig = new BodycamRig(camera, renderer.domElement, () => level.colliders);
   const hud = new Hud();
   const audio = new AudioSystem();
   const { pipeline, bloomNode } = createPost(renderer, scene, camera);
   const cctv = new Cctv(level.cctvScreens);
-  const game = new Game(level, rig, entity, audio, hud, scene);
+  const game = new Game(level, rig, audio, hud, scene);
   rig.onLockChange = (l) => game.onLockChange(l);
   rig.onLockError = () => game.onLockError();
   (window as any).__game = game;
@@ -89,7 +86,7 @@ async function boot() {
     if (save) { game.load(save); hud.message(tr('rewound'), 3); }
     else {
       clearSave();
-      game.diffKey = settings.difficulty; game.diff = DIFF[settings.difficulty]; game.flashCharges = game.diff.flash;
+      game.diffKey = settings.difficulty; game.diff = DIFF[settings.difficulty];
       game.updateObjective();
       hud.message(tr('intro'), 5);
       game.playDispatch();
@@ -100,7 +97,6 @@ async function boot() {
     newGame: () => startGame(null),
     continueGame: () => startGame(readSave()),
     resume: () => { overlayEl.innerHTML = `<h1>${tr('paused')}</h1><p>${tr('resuming')}</p>`; game.resume(); },
-    restart: () => { game.state = 'dead'; game.respawn(); },
     quitToTitle: () => { game.save(true); location.reload(); },
   });
   const overlayEl = document.getElementById('overlay')!;
@@ -108,8 +104,7 @@ async function boot() {
   game.onLockError = () => { if (game.state === 'paused') menu.showPause(`<p class="small">${tr('cooldown')}</p>`); };
   rig.onLockError = () => game.onLockError();
   overlayEl.addEventListener('click', () => {
-    if (game.state === 'dead') game.respawn();
-    else if (game.state === 'ending') location.reload();
+    if (game.state === 'ending') location.reload();
   });
   renderer.domElement.addEventListener('click', () => { if (game.state === 'play' && !rig.locked) rig.lock(); });
   applySettings();
@@ -126,7 +121,7 @@ async function boot() {
     if (cam) { const [x, y, z, yaw, pitch] = cam.split(',').map(Number); SHOTS.push({ pos: [x, y, z], yaw, pitch: pitch || 0, label: 'CAM 02 / TEST' }); }
     game.freezeShot(cam ? SHOTS.length - 1 : Math.max(0, Math.min(SHOTS.length - 1, parseInt(shot, 10) || 0)));
     if (params.has('flash')) game.flashOn = true;
-    if (params.has('entity')) entity.spawnAt(parseFloat(params.get('ex') ?? '0'), parseFloat(params.get('ez') ?? '-12'));
+    if (params.has('uv')) { game.hasUV = true; game.uvMode = true; game.flashOn = true; }
   }
   if (params.has('debug')) buildDebugPanel(baseExposure, scene, level, bloomNode);
 

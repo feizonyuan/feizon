@@ -91,7 +91,7 @@ export function buildExpansion(L: Level) {
     geo.translate(0, 0.925, 0);
     const places: [number, number, number, number][] = []; // x, z, rotY, tilt
     for (let i = 0; i < 12; i++) {
-      places.push([9.0 + i * 0.49, -46.0 + 0.25, 0, 0]);
+      if (i !== 4) places.push([9.0 + i * 0.49, -46.0 + 0.25, 0, 0]); // #17 is built separately (puzzles.ts)
       places.push([9.0 + i * 0.49, -47.0 - 0.25 + 0.5, PI, 0]);
     }
     for (let i = 0; i < 15; i++) places.push([8.4 + i * 0.49, -50.25, 0, 0]);
@@ -114,11 +114,10 @@ export function buildExpansion(L: Level) {
   // bench
   L.box(L.mats.wood, 9.4, 13.2, 0.42, 0.47, -43.95, -44.35, { collide: true });
   for (const x of [9.6, 13.0]) L.box(dm, x - 0.04, x + 0.04, 0, 0.42, -44.1, -44.2);
-  L.addPickup('fuse', L.makeFuse(12.6, 0.47, -44.15));
   L.addPickup('battery', L.makeBattery(9.8, 0.47, -44.15));
   L.notes.push({ mesh: L.makeNote(11.2, 0.475, -44.15, 0.2), lines: [
-    'SHIFT CHANGE — 11/20', '', 'Took one fuse home by', 'mistake. Left it on the', 'bench. Sorry.', '',
-    'The last spare is locked in', 'Security. Tanaka has the', 'card. Tanaka went down to', 'the boiler room on Tuesday.', '', 'Nobody has seen Tanaka.' ] });
+    'SHIFT CHANGE — 11/20', '', 'Tanaka never handed the', 'Security keycard back.', 'It is probably in his locker.', '',
+    'He padlocked it. Combination', 'lock, of course. He writes', 'everything in that UV marker', 'from the storage room.', '', 'Nobody has seen Tanaka.' ] });
   fixture(L, 12, 3.5, -46.5, '#c8ffe8', 15, 'buzz', true);
 
   // ================================================================ security office (keycard door)
@@ -155,9 +154,9 @@ export function buildExpansion(L: Level) {
   L.box(dm, 16.6, 17.1, 0.48, 0.95, -34.06, -34.1);
   L.box(dm, 19.4, 19.95, 0, 2.1, -34.5, -36.5, { collide: true }); // filing cabinets
   L.addPickup('fuse', L.makeFuse(15.0, 0.79, -32.6));
-  L.notes.push({ mesh: L.makeNote(18.6, 0.785, -32.5, -0.2), lines: [
-    'CCTV — INCIDENT LOG', '', '02:13 CAM 04: figure in B.', '02:14 CAM 04: figure gone.', '02:14 CAM 01: figure in A.',
-    '', 'That is 40 meters in', 'under a minute.', '', 'It never shows up on the', 'same camera you are', 'watching.' ] });
+  L.notes.push({ mesh: L.makeNote(18.6, 0.785, -32.5, -0.2), clue: 'restart', lines: [
+    'BREAKER — RESTART PROCEDURE', '', 'After replacing fuses, reset', 'the three levers A / B / C', 'in the correct order.', '',
+    'Wrong order trips the board.', '', 'The order is marked above', 'the panel in maintenance', 'ink. (UV lamp — storage)' ] });
   {
     const l = new THREE.PointLight('#b8c8ff', 18, 11, 2); l.position.set(17, 2.8, -34.2);
     L.addLight(l, 'buzz');
@@ -186,8 +185,8 @@ export function buildExpansion(L: Level) {
   }
   L.addPickup('battery', L.makeBattery(27.0, 0.93, -32.35));
   L.notes.push({ mesh: L.makeNote(28.0, 0.335, -32.32, 0.1), lines: [
-    'If you are reading this,', 'the lift still works.', '', 'Power it from the breaker', 'in A. Three fuses.', '',
-    'Then RUN to the junction.', 'It gets faster when the', 'lights come back.' ] });
+    'If you are reading this,', 'the lift still works.', '', 'I took the lamp everywhere.', 'Shine it on the walls.', 'I left you directions.', '',
+    'Don\'t take lift B.', '— K.T.' ] });
   {
     // a bare bulb swinging on its cord
     const pivot = new THREE.Group(); pivot.position.set(27.4, 3.6, -35.2); L.root.add(pivot);
@@ -282,10 +281,9 @@ export function buildExpansion(L: Level) {
   // workbench with the keycard
   L.box(L.mats.wood, 53.4, 55.8, Y + 0.8, Y + 0.85, -46.9, -47.8, { collide: true });
   for (const x of [53.5, 55.7]) L.box(dm, x - 0.04, x + 0.04, Y, Y + 0.8, -47.0, -47.7);
-  L.addPickup('keycard', L.makeKeycard(54.8, Y + 0.855, -47.3));
   L.notes.push({ mesh: L.makeNote(54.0, Y + 0.855, -47.4, 0.4), lines: [
-    'TANAKA —', '', 'I am leaving the card', 'here. I am not going', 'back up those stairs.', '',
-    'It stood at the top', 'for an hour. Watching.', '', 'When the furnace dims,', 'it is already down here.' ] });
+    'TANAKA —', '', 'Card is in my locker.', 'Combination is on the wall,', 'the way I always mark things.', '',
+    'Lift B came down by itself', 'tonight. No power. Doors', 'open. Lights on inside.', '', 'I am going to see who called it.' ] });
   fixture(L, 47, -0.15, -45.5, '#9fd4ff', 12, 'buzz', true);
   fixture(L, 53.5, -0.15, -46.2, '#cfe4ff', 9, 'flicker', true);
   sign(L, ['危険', 'HIGH TEMPERATURE'], 0.7, 0.35, 47.0, Y + 1.8, -32.99, 0, '#d8b21c');

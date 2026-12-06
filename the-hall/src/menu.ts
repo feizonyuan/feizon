@@ -6,7 +6,6 @@ export interface MenuHooks {
   newGame: () => void;
   continueGame: () => void;
   resume: () => void;
-  restart: () => void;
   quitToTitle: () => void;
 }
 
@@ -96,7 +95,6 @@ export class Menu {
     menu.append(
       this.btn(tr('resume'), () => this.hooks.resume()),
       this.btn(tr('settingsT'), () => this.showSettings(o, () => this.showPause())),
-      this.btn(tr('restart'), () => this.hooks.restart()),
       this.btn(tr('quitTitle'), () => this.hooks.quitToTitle()),
     );
     o.appendChild(menu);

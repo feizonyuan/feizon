@@ -17,7 +17,7 @@ export class AudioSystem {
   droneGain!: GainNode;
   rainGain!: GainNode;
   private hbTimer = 0;
-  presence = 0; // 0..1 entity proximity
+  presence = 0; // 0..1 dread layer (unused since the stalker was removed; kept for the mix)
   volume = 0.9;
   rainLevel = 0.06;
   private positional: { panner: PannerNode; gain: GainNode }[] = [];
@@ -292,18 +292,61 @@ export class AudioSystem {
     if (this.started) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.05);
   }
 
-  /** Bodycam strobe: capacitor whine, then a hard pop. */
-  strobe() {
+  /** Relief valve blowing: a hard pop then a long steam hiss. */
+  hiss() {
     if (!this.started) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const o = ctx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(7200, t + 0.22);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
-    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.3);
-    const n = ctx.createBufferSource(); n.buffer = this.noiseBuf;
-    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, t + 0.22); ng.gain.exponentialRampToValueAtTime(0.7, t + 0.23); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3500;
-    n.connect(lp).connect(ng); ng.connect(this.master); ng.connect(this.reverbSend); n.start(t, 0, 0.6);
+    const n = ctx.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.04); g.gain.setValueAtTime(0.45, t + 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + 2.6);
+    n.connect(hp).connect(g); g.connect(this.master); g.connect(this.reverbSend); n.start(t); n.stop(t + 2.8);
+    this.distantBang();
+  }
+
+  /** Water draining out of the sump: low gurgles over a filtered rush. */
+  drain() {
+    if (!this.started) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const n = ctx.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.5); g.gain.setValueAtTime(0.35, t + 4); g.gain.linearRampToValueAtTime(0, t + 6);
+    n.connect(lp).connect(g); g.connect(this.master); g.connect(this.reverbSend); n.start(t); n.stop(t + 6.2);
+    for (let i = 0; i < 18; i++) {
+      const tt = t + 0.3 + Math.random() * 5.2;
+      const o = ctx.createOscillator(); o.type = 'sine';
+      const f = 90 + Math.random() * 160;
+      o.frequency.setValueAtTime(f, tt); o.frequency.exponentialRampToValueAtTime(f * 2.2, tt + 0.08);
+      const og = ctx.createGain(); og.gain.setValueAtTime(0.0001, tt); og.gain.exponentialRampToValueAtTime(0.18, tt + 0.02); og.gain.exponentialRampToValueAtTime(0.0001, tt + 0.12);
+      o.connect(og).connect(this.master); o.start(tt); o.stop(tt + 0.14);
+    }
+  }
+
+  /** Rusty valve wheel: a short metallic squeal and a knock. */
+  valve() {
+    if (!this.started) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(420 + Math.random() * 80, t);
+    for (let i = 0; i < 5; i++) o.frequency.setValueAtTime(380 + Math.random() * 160, t + i * 0.06);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 10;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.04); g.gain.linearRampToValueAtTime(0, t + 0.34);
+    o.connect(bp).connect(g); g.connect(this.master); g.connect(this.reverbSend); o.start(t); o.stop(t + 0.36);
+    const k = ctx.createOscillator(); k.type = 'square'; k.frequency.setValueAtTime(110, t + 0.32); k.frequency.exponentialRampToValueAtTime(45, t + 0.42);
+    const kl = ctx.createBiquadFilter(); kl.type = 'lowpass'; kl.frequency.value = 600;
+    const kg = ctx.createGain(); kg.gain.setValueAtTime(0.35, t + 0.32); kg.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+    k.connect(kl).connect(kg).connect(this.master); k.start(t + 0.32); k.stop(t + 0.5);
+  }
+
+  /** Heavy metal door / safe bolt retracting. */
+  bolt() {
+    if (!this.started) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const tt = t + i * 0.14;
+      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(220 - i * 60, tt); o.frequency.exponentialRampToValueAtTime(50, tt + 0.1);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.4, tt); g.gain.exponentialRampToValueAtTime(0.001, tt + 0.16);
+      o.connect(lp).connect(g); g.connect(this.master); g.connect(this.reverbSend); o.start(tt); o.stop(tt + 0.2);
+    }
   }
 
   /** Band-limited radio hiss with squelch clicks, for dispatch chatter and tapes. */

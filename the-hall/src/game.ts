@@ -1,19 +1,19 @@
-// Game rules: objectives, pickups, doors, keypad, tapes, strobe, the stalker, scares, death/ending,
-// checkpoints/save, demo tour.
+// Game rules: objectives, pickups, doors, keypads/padlock/levers, valve puzzle, UV lamp and hidden ink,
+// clue journal, tapes, ambient blackouts, save/load, ending, demo tour.
 import * as THREE from 'three/webgpu';
 import { Level, worldUniforms, type AABB, type PickupKind } from './corridorBuilder';
 import { BodycamRig, EYE } from './bodycamRig';
-import { Entity } from './entity';
 import { AudioSystem } from './audioSystem';
 import { Hud } from './hud';
 import { postUniforms } from './postProcessing';
-import { zoneOf, groundY, candidatePoints, setPortal, BASEMENT_Y } from './nav';
-import { tr, noteLines, TAPES, DISPATCH, pick } from './i18n';
+import { zoneOf, groundY, setPortal, BASEMENT_Y } from './nav';
+import { tr, noteLines, TAPES, DISPATCH, pick, type Key } from './i18n';
 import { settings, DIFF, writeSave, clearSave, readBest, writeBest, type SaveData } from './settings';
 import { STORAGE_CODE } from './content';
+import { SAFE_CODE, LOCKER_CODE, BREAKER_CODE, PRESSURE_TARGET, PRESSURE_MAX, CLUE_ORDER, uvU, type ClueId } from './puzzles';
 import { fmtTime } from './menu';
 
-type State = 'title' | 'play' | 'paused' | 'dying' | 'dead' | 'ending' | 'tour';
+type State = 'title' | 'play' | 'paused' | 'ending' | 'tour';
 
 interface Interactable {
   pos: THREE.Vector3;
@@ -21,6 +21,18 @@ interface Interactable {
   radius: number;
   label: () => string | null;
   action: () => void;
+}
+
+/** A code entry UI bound to something in the world. */
+interface Pad {
+  len: number;
+  letters: boolean;
+  title: string;
+  pos: THREE.Vector3;
+  code: string;
+  ok: () => void;
+  fail: () => void;
+  onKey?: (ch: string, typed: string) => void;
 }
 
 export const SHOTS: { pos: [number, number, number]; yaw: number; pitch: number; label: string }[] = [
@@ -36,6 +48,14 @@ export const SHOTS: { pos: [number, number, number]; yaw: number; pitch: number;
   { pos: [45.2, BASEMENT_Y + EYE, -40.5], yaw: -Math.PI / 2 + 0.35, pitch: 0.08, label: 'CAM 02 / BOILER ROOM B2' },
   { pos: [-1.6, EYE, -17.5], yaw: Math.PI / 2, pitch: 0.18, label: 'CAM 02 / WINDOW BAY 5' },
   { pos: [23.85, EYE, -40.4], yaw: 0.0, pitch: 0.06, label: 'CAM 02 / CORRIDOR B — SOUTH' },
+  // puzzle close-ups (screenshots / tour)
+  { pos: [5.6, EYE, -8.9], yaw: 0.12, pitch: -0.22, label: 'CAM 02 / ROOM 1 — SAFE' },
+  { pos: [5.0, EYE, -7.4], yaw: Math.PI, pitch: 0.3, label: 'CAM 02 / ROOM 1 — CLOCK' },
+  { pos: [6.95, EYE, -24.5], yaw: -Math.PI / 2, pitch: 0.05, label: 'CAM 02 / PUMP 07 — VALVES' },
+  { pos: [3.6, EYE, -25.9], yaw: -1.04, pitch: -0.62, label: 'CAM 02 / PUMP 07 — SUMP' },
+  { pos: [11.0, EYE, -43.7], yaw: 0, pitch: -0.12, label: 'CAM 02 / LOCKER 17' },
+  { pos: [0.3, EYE, -15.6], yaw: -Math.PI / 2, pitch: 0.22, label: 'CAM 02 / BREAKER' },
+  { pos: [11.0, EYE, -48.5], yaw: Math.PI / 2, pitch: 0.0, label: 'CAM 02 / LOCKER ROOM — AISLE' },
 ];
 
 // bodycam auto-gain: darker zones get more sensor gain (and visibly more noise)
@@ -48,32 +68,31 @@ export class Game {
   fusesFound = 0;
   fusesInstalled = 0;
   hasKeycard = false;
+  hasUV = false;
+  uvMode = false;
   vendingUses = 0;
   powerRestored = false;
   battery = 92;
   flashOn = false;
   flashlight: THREE.SpotLight;
-  strobeLight: THREE.PointLight;
-  flashCharges: number = DIFF[settings.difficulty].flash;
-  strobeCd = 0;
   tapes = new Set<number>();
+  clues = new Set<ClueId>();
+  mistakes = 0;
   checkpoint = { x: 0, z: -1.5, yaw: 0 };
   lockGrace = 0;
   exposureGain = 1;
-  awake = false;
   playTime = 0;
-  deaths = 0;
   diff: (typeof DIFF)[keyof typeof DIFF] = DIFF[settings.difficulty];
+  diffKey: keyof typeof DIFF = settings.difficulty;
+  objectiveText = '';
+  onPauseRequest: () => void = () => {};
+  overlay: HTMLElement;
   private initialPickups = 0;
   private flashDir = new THREE.Vector3(0, 0, -1);
   private interactables: Interactable[] = [];
   private current: Interactable | null = null;
-  private seenPrev = false;
-  private stingerCd = 0;
-  private blackoutTimer = 30;
+  private blackoutTimer = 45;
   private blackoutLeft = 0;
-  private teleportCd = 0;
-  private dyingT = 0;
   private endingT = 0;
   private tourIdx = 0;
   private tourT = 0;
@@ -82,32 +101,28 @@ export class Game {
   private wetData: ImageData | null = null;
   private frozenShot = -1;
   private lastZone = 'A';
-  private keypadCode: string | null = null;
-  private banishTimer: number | null = null;
+  private pad: Pad | null = null;
+  private padCode: string | null = null;
+  private valveBusy = false;
   private saveCd = 0;
-  onPauseRequest: () => void = () => {};
-  overlay: HTMLElement;
+  private autosave = 30;
 
   constructor(
     public level: Level,
     public rig: BodycamRig,
-    public entity: Entity,
     public audio: AudioSystem,
     public hud: Hud,
     public scene: THREE.Scene,
   ) {
     this.overlay = document.getElementById('overlay')!;
-    // chest flashlight
+    // chest flashlight (white, or ultraviolet once the UV lamp is clipped on)
     const fl = new THREE.SpotLight('#eef6ff', 0, 22, 0.42, 0.45, 1.6);
     fl.castShadow = true; fl.shadow.mapSize.set(1024, 1024); fl.shadow.bias = -0.0004; fl.shadow.camera.near = 0.2;
     scene.add(fl, fl.target);
     this.flashlight = fl;
-    this.strobeLight = new THREE.PointLight('#e8f4ff', 0, 30, 1.2);
-    scene.add(this.strobeLight);
     this.initialPickups = level.pickups.length;
     this.buildInteractables();
     this.rig.onStep = (i) => this.audio.footstep(i, this.isWet(this.rig.pos.x, this.rig.pos.z));
-    this.rig.onExhausted = () => this.hud.message(tr('stamina'), 1.5);
     const img = level.tex.floorMacro.image as HTMLCanvasElement;
     try { this.wetData = img.getContext('2d')!.getImageData(0, 0, img.width, img.height); } catch { this.wetData = null; }
 
@@ -115,6 +130,8 @@ export class Game {
     window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.hud.showLog(null); });
     this.updateObjective();
   }
+
+  get pz() { return this.level.pz; }
 
   isWet(x: number, z: number) {
     if (x >= 44) return true; // basement floor is soaked
@@ -127,35 +144,52 @@ export class Game {
     return this.wetData.data[(py * this.wetData.width + px) * 4] / 255 > (worldUniforms.wetThreshold.value as number) + 0.03;
   }
 
+  // ------------------------------------------------------------------ clues
+  addClue(id: ClueId | undefined | null, quiet = false) {
+    if (!id || this.clues.has(id)) return;
+    this.clues.add(id);
+    if (!quiet) setTimeout(() => { if (this.state === 'play') this.hud.message(tr('clueAdded'), 2.2); }, 2600);
+    this.updateObjective();
+    this.save();
+  }
+
   // ------------------------------------------------------------------ interactions
   private centerOf(o: THREE.Object3D) {
     return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
   }
 
   private addPickupInteractable(obj: THREE.Object3D, kind: PickupKind) {
-    const key = { fuse: 'pickFuse', battery: 'pickBattery', keycard: 'pickKeycard', tape: 'pickTape', flash: 'pickFlash' } as const;
+    const key = { fuse: 'pickFuse', battery: 'pickBattery', keycard: 'pickKeycard', tape: 'pickTape', uv: 'pickUV' } as const;
+    const gate = obj.userData.gate as (() => boolean) | undefined;
     this.interactables.push({
-      pos: this.centerOf(obj), obj, radius: 1.6,
-      label: () => (obj.visible ? tr(key[kind]) : null),
+      pos: this.centerOf(obj), obj, radius: (obj.userData.reach as number) ?? 1.6,
+      label: () => (obj.visible && (!gate || gate()) ? tr(key[kind]) : null),
       action: () => this.take(obj, kind),
     });
   }
 
   buildInteractables() {
-    const L = this.level;
+    const L = this.level, P = this.pz;
     L.pickups.forEach((p) => this.addPickupInteractable(p.obj, p.kind));
     L.notes.forEach((n) => {
-      this.interactables.push({ pos: n.mesh.position, radius: 1.5, label: () => tr('readNote'), action: () => { this.hud.showNote(noteLines(n.lines), tr('noteClose')); this.audio.click(0.6); } });
+      this.interactables.push({
+        pos: n.mesh.position, radius: 1.5, label: () => tr('readNote'),
+        action: () => { this.hud.showNote(noteLines(n.lines), tr('noteClose')); this.audio.click(0.6); this.addClue(n.clue); },
+      });
     });
+    for (const e of P.examines) {
+      this.interactables.push({ pos: e.pos, radius: e.radius, label: () => tr(e.label), action: () => { this.hud.message(tr(e.msg), 4.5); this.audio.click(0.5); this.addClue(e.clue); } });
+    }
     this.interactables.push({ pos: L.vendingPos, radius: 2.2, label: () => tr('vending'), action: () => this.useVending() });
     this.interactables.push({
       pos: L.breakerPos, radius: 1.8,
       label: () => {
         if (this.powerRestored) return tr('breakerOnline');
+        if (this.fusesInstalled >= 3) return this.padCode !== null ? null : tr('breakerLevers');
         if (this.fusesHeld > 0) return tr('insertFuse', this.fusesInstalled);
         return tr('breakerMissing', 3 - this.fusesInstalled);
       },
-      action: () => this.insertFuse(),
+      action: () => (this.fusesInstalled >= 3 ? this.openLevers() : this.insertFuse()),
     });
     this.interactables.push({
       pos: L.secReaderPos, radius: 1.8,
@@ -165,7 +199,37 @@ export class Game {
     this.interactables.push({
       pos: L.keypadPos, radius: 1.8,
       label: () => (L.storOpening ? null : tr('keypad')),
-      action: () => this.openKeypad(),
+      action: () => this.openPad({
+        len: 4, letters: false, title: tr('kpStor'), pos: L.keypadPos, code: STORAGE_CODE,
+        ok: () => { L.storLed.color.setRGB(0.1, 3, 0.3); L.storOpening = true; setPortal('STOR', true); this.hud.message(tr('storOpen'), 2.5); },
+        fail: () => {},
+      }),
+    });
+    this.interactables.push({
+      pos: P.safePos, radius: 1.7,
+      label: () => (P.safeOpen ? null : tr('safePad')),
+      action: () => this.openPad({
+        len: 4, letters: false, title: tr('kpSafe'), pos: P.safePos, code: SAFE_CODE,
+        ok: () => { P.safeOpen = true; P.safeLed.color.setRGB(0.1, 3, 0.3); this.audio.bolt(); this.hud.message(tr('safeOpen'), 2.5); },
+        fail: () => {},
+      }),
+    });
+    this.interactables.push({
+      pos: P.padlockPos, radius: 1.6,
+      label: () => (P.lockerOpen ? null : tr('padlock')),
+      action: () => this.openPad({
+        len: 3, letters: false, title: tr('kpLock'), pos: P.padlockPos, code: LOCKER_CODE,
+        ok: () => { P.lockerOpen = true; this.audio.bolt(); setTimeout(() => this.audio.gateCreak(), 250); this.hud.message(tr('lockerOpen'), 2.5); },
+        fail: () => {},
+      }),
+    });
+    const names: Key[] = ['red', 'yellow', 'blue'];
+    P.valvePos.forEach((pos, i) => {
+      this.interactables.push({
+        pos, radius: 1.5,
+        label: () => (P.sumpDrained ? tr('valveDone') : tr('valve', tr(names[i]), P.pressure())),
+        action: () => this.turnValve(i),
+      });
     });
     this.interactables.push({
       pos: L.liftPos, radius: 2.0,
@@ -176,14 +240,16 @@ export class Game {
 
   take(obj: THREE.Object3D, kind: PickupKind) {
     if (!obj.visible) return;
+    const gate = obj.userData.gate as (() => boolean) | undefined;
+    if (gate && !gate()) return;
     obj.visible = false;
     this.audio.pickup();
     if (kind === 'battery') {
       this.battery = Math.min(100, this.battery + 40);
       this.hud.message(tr('gotBattery'));
-    } else if (kind === 'flash') {
-      this.flashCharges++;
-      this.hud.message(tr('gotFlash', this.flashCharges));
+    } else if (kind === 'uv') {
+      this.hasUV = true;
+      this.hud.message(tr('gotUV'), 5);
     } else if (kind === 'tape') {
       const i = obj.userData.tape as number;
       this.tapes.add(i);
@@ -191,25 +257,12 @@ export class Game {
     } else if (kind === 'keycard') {
       this.hasKeycard = true;
       this.hud.message(tr('gotKeycard'));
-      // the trip back up is meant to hurt
-      if (this.entity.active) { this.level.powerTarget = 0; this.blackoutLeft = 2.0; this.audio.distantBang(); }
     } else {
       this.fusesHeld++; this.fusesFound++;
       this.hud.message(tr('gotFuse', this.fusesFound));
-      if (!this.awake) {
-        this.awake = true;
-        // the first fuse wakes it up
-        setTimeout(() => {
-          if (this.state !== 'play') return;
-          this.spawnEntityFar(14);
-          this.level.powerTarget = 0; this.blackoutLeft = 1.2;
-          this.audio.distantBang();
-          this.hud.message(tr('heard'), 3.5);
-        }, 1500);
-      }
     }
     this.updateObjective();
-    this.save();
+    this.save(true);
   }
 
   private playTape(i: number) {
@@ -239,61 +292,120 @@ export class Game {
     setPortal('SEC', true);
     this.hud.message(tr('granted'), 2);
     this.updateObjective();
+    this.save(true);
+  }
+
+  // ------------------------------------------------------------------ pump valves
+  private turnValve(i: number) {
+    const P = this.pz;
+    if (P.sumpDrained || this.valveBusy) { this.audio.click(0.4); return; }
+    P.valves[i] = (P.valves[i] + 1) % 4;
+    this.audio.valve();
+    this.rig.shake = Math.max(this.rig.shake, 0.06);
+    const p = P.pressure();
+    if (p > PRESSURE_MAX) {
+      this.valveBusy = true;
+      setTimeout(() => {
+        this.audio.hiss(); this.hud.flash(); this.rig.shake = 0.5; P.kickNeedle();
+        P.valves = [0, 0, 0]; this.mistakes++;
+        this.hud.message(tr('relief'), 3);
+        this.valveBusy = false;
+        this.save(true);
+      }, 750);
+    } else if (p === PRESSURE_TARGET) {
+      this.valveBusy = true;
+      setTimeout(() => {
+        P.sumpDrained = true;
+        this.audio.drain();
+        this.hud.message(tr('drained'), 3.5);
+        this.valveBusy = false;
+        this.updateObjective();
+        this.save(true);
+      }, 1100);
+    }
     this.save();
   }
 
-  // ------------------------------------------------------------------ keypad
-  private openKeypad() {
-    if (this.level.storOpening) return;
-    this.keypadCode = '';
+  // ------------------------------------------------------------------ keypads, padlock, levers
+  private openPad(p: Pad) {
+    this.pad = p;
+    this.padCode = '';
     this.rig.moveLocked = true;
-    this.hud.showKeypad('', tr('keypadHint'));
+    this.renderPad();
     this.audio.click(0.8);
   }
-  private closeKeypad() {
-    this.keypadCode = null;
+  private renderPad(state: '' | 'ok' | 'bad' = '', hint?: string) {
+    const p = this.pad!;
+    this.hud.showKeypad(this.padCode ?? '', hint ?? (p.letters ? tr('leverHint') : tr('keypadHint', p.len)), state, p.len, p.title);
+  }
+  private closePad() {
+    this.pad = null; this.padCode = null;
     this.rig.moveLocked = false;
     this.hud.showKeypad(null);
   }
-  private keypadKey(e: KeyboardEvent) {
-    if (this.keypadCode === null) return false;
-    const d = e.code.startsWith('Digit') ? e.code.slice(5) : e.code.startsWith('Numpad') && /^\d$/.test(e.code.slice(6)) ? e.code.slice(6) : null;
-    if (d !== null) {
-      if (this.keypadCode.length < 4) {
-        this.keypadCode += d; this.audio.click(1.1 + Number(d) * 0.04);
-        this.hud.showKeypad(this.keypadCode, tr('keypadHint'));
-        if (this.keypadCode.length === 4) setTimeout(() => this.submitKeypad(), 250);
+  private padKey(e: KeyboardEvent) {
+    if (this.padCode === null || !this.pad) return false;
+    const p = this.pad;
+    let ch: string | null = null;
+    if (p.letters) { if (e.code === 'KeyA' || e.code === 'KeyB' || e.code === 'KeyC') ch = e.code.slice(3); }
+    else ch = e.code.startsWith('Digit') ? e.code.slice(5) : e.code.startsWith('Numpad') && /^\d$/.test(e.code.slice(6)) ? e.code.slice(6) : null;
+    if (ch !== null) {
+      if (this.padCode.length < p.len && this.padCode !== 'done') {
+        this.padCode += ch; this.audio.click(1.1 + (ch.charCodeAt(0) % 10) * 0.04);
+        p.onKey?.(ch, this.padCode);
+        this.renderPad();
+        if (this.padCode.length === p.len) setTimeout(() => this.submitPad(), 280);
       }
-    } else if (e.code === 'Backspace') {
-      this.keypadCode = this.keypadCode.slice(0, -1); this.audio.click(0.7);
-      this.hud.showKeypad(this.keypadCode, tr('keypadHint'));
+    } else if (e.code === 'Backspace' && !p.letters) {
+      this.padCode = this.padCode.slice(0, -1); this.audio.click(0.7);
+      this.renderPad();
     } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-      this.submitKeypad();
+      this.submitPad();
     } else if (e.code === 'KeyE' || e.code === 'Escape') {
-      this.closeKeypad();
+      if (p.letters) this.resetLevers();
+      this.closePad();
     } else return false;
     return true;
   }
-  private submitKeypad() {
-    if (this.keypadCode === null || this.keypadCode.length < 4) return;
-    const L = this.level;
-    if (this.keypadCode === STORAGE_CODE) {
-      this.hud.showKeypad(this.keypadCode, tr('storOpen'), 'ok');
+  private submitPad() {
+    const p = this.pad;
+    if (!p || this.padCode === null || this.padCode.length < p.len || this.padCode === 'done') return;
+    if (this.padCode === p.code) {
+      this.renderPad('ok', '✓');
       this.audio.pickup(); this.audio.click(1.5);
-      L.storLed.color.setRGB(0.1, 3, 0.3);
-      L.storOpening = true;
-      setPortal('STOR', true);
-      this.hud.message(tr('storOpen'), 2.5);
-      this.keypadCode = 'done';
-      setTimeout(() => this.closeKeypad(), 700);
-      this.save();
+      this.padCode = 'done';
+      p.ok();
+      setTimeout(() => { if (this.pad === p) this.closePad(); }, 700);
+      this.updateObjective();
+      this.save(true);
     } else {
-      this.hud.showKeypad(this.keypadCode, tr('wrongCode'), 'bad');
+      this.renderPad('bad', tr('wrongCode'));
       this.audio.click(0.35); setTimeout(() => this.audio.click(0.3), 120);
-      this.keypadCode = '';
-      setTimeout(() => { if (this.keypadCode === '') this.hud.showKeypad('', tr('keypadHint')); }, 700);
+      this.mistakes++;
+      p.fail();
+      this.padCode = '';
+      setTimeout(() => { if (this.pad === p && this.padCode === '') this.renderPad(); }, 800);
     }
   }
+
+  private openLevers() {
+    if (this.powerRestored) return;
+    const P = this.pz;
+    this.resetLevers();
+    this.openPad({
+      len: 3, letters: true, title: tr('kpLever'), pos: this.level.breakerPos, code: BREAKER_CODE,
+      onKey: (ch) => { P.leverOn['ABC'.indexOf(ch)] = true; this.audio.clunk(); },
+      ok: () => { P.leverLeds.forEach((m) => m.color.setRGB(0.1, 3, 0.4)); this.restorePower(); },
+      fail: () => {
+        // the board trips: everything drops out for a moment
+        this.level.powerTarget = 0; this.blackoutLeft = 1.3;
+        this.audio.distantBang(); this.hud.flash(); this.rig.shake = 0.6;
+        this.hud.message(tr('tripped'), 3);
+        setTimeout(() => this.resetLevers(), 350);
+      },
+    });
+  }
+  private resetLevers() { if (!this.powerRestored) this.pz.leverOn = [false, false, false]; }
 
   useVending() {
     this.audio.clunk();
@@ -320,15 +432,16 @@ export class Game {
     (slot.material as THREE.MeshBasicMaterial).color.setRGB(0.1, 2.2, 0.4);
     this.audio.click(1); this.audio.click(0.7);
     this.rig.shake = 0.25;
+    this.level.powerTarget = 0; this.blackoutLeft = 0.6; this.audio.distantBang();
     this.updateObjective();
-    if (this.fusesInstalled >= 3) this.restorePower();
-    else { this.level.powerTarget = 0; this.blackoutLeft = 0.7; this.audio.distantBang(); }
-    this.save();
+    this.save(true);
   }
 
   restorePower(silent = false) {
     const L = this.level;
     this.powerRestored = true;
+    this.pz.leverOn = [true, true, true];
+    this.pz.leverLeds.forEach((m) => m.color.setRGB(0.1, 3, 0.4));
     L.liftLed.color.setRGB(0.1, 3, 0.3);
     L.liftLight.intensity = 9;
     this.updateObjective();
@@ -337,68 +450,50 @@ export class Game {
     this.audio.powerUp();
     this.hud.message(tr('powerRestored'), 4.5);
     setTimeout(() => { L.liftOpening = true; this.audio.gateCreak(); }, 1800);
-    // it appears behind you
-    setTimeout(() => {
-      if (this.state !== 'play') return;
-      const p = this.rig.pos;
-      this.entity.spawnAt(0.3, Math.min(-1.5, p.z + 9));
-      this.audio.stinger(0.7);
-    }, 1800);
+    setTimeout(() => { if (this.state === 'play') { this.audio.stinger(0.35); this.hud.message(tr('liftArrived'), 3.5); } }, 6500);
   }
 
-  private monsterSpeed() {
-    const base = this.powerRestored ? 2.9 : 1.25 + this.fusesFound * 0.4;
-    const noisy = this.rig.sprinting ? 1.25 : 1;
-    return base * this.diff.monster * noisy;
+  // ------------------------------------------------------------------ objectives & log
+  private nextHint(): Key | null {
+    const L = this.level, P = this.pz, c = this.clues;
+    if (this.powerRestored) return null;
+    if (this.fusesInstalled >= 3) return c.has('uvCab') ? null : 'h_cab';
+    if (this.fusesHeld > 0) return null;
+    if (!P.safeOpen) return c.has('safe') ? 'h_safe' : 'h_note';
+    if (!P.sumpDrained) return 'h_pump';
+    if (!L.storOpening) return 'h_stor';
+    if (!this.hasUV || (!c.has('uv409') && !this.hasKeycard)) return 'h_uv';
+    if (!this.hasKeycard) return 'h_locker';
+    if (!L.secOpening) return 'h_sec';
+    return null;
   }
 
   updateObjective() {
     let main: string;
     if (this.powerRestored) main = tr('objLift');
     else if (this.fusesHeld > 0) main = tr('objInsert', this.fusesInstalled);
-    else if (this.fusesFound >= 2 && !this.hasKeycard && !this.level.secOpening) main = tr('objKeycard');
+    else if (this.fusesInstalled >= 3) main = tr('objLevers');
     else main = tr('objFind', this.fusesFound);
-    const inv = tr('inv', this.fusesHeld, this.fusesInstalled, this.hasKeycard ? '✓' : '—', this.flashCharges, this.tapes.size);
-    this.objectiveText = `${main}\n${inv}`;
+    const inv = tr('inv', this.fusesHeld, this.fusesInstalled, this.hasKeycard ? '✓' : '—', this.hasUV ? '✓' : '—', this.tapes.size);
+    const h = this.diff.hints ? this.nextHint() : null;
+    this.objectiveText = `${main}\n${inv}${h ? `\n${tr('hint', tr(h))}` : ''}`;
     this.hud.setObjective(this.objectiveText);
   }
-  objectiveText = '';
 
   private showLog() {
-    const rows = TAPES.map((t, i) => `<div class="${this.tapes.has(i) ? '' : 'dim'}">${this.tapes.has(i) ? '▶' : '·'} ${this.tapes.has(i) ? pick(t.title) : '— — —'}</div>`).join('');
+    const esc = (s: string) => s.replace(/</g, '&lt;');
+    const clueRows = CLUE_ORDER.filter((id) => this.clues.has(id)).map((id) => `<div>• ${esc(tr(`c_${id}` as Key))}</div>`).join('') || `<div class="dim">${tr('noClues')}</div>`;
+    const tapeRows = TAPES.map((t, i) => `<div class="${this.tapes.has(i) ? '' : 'dim'}">${this.tapes.has(i) ? '▶' : '·'} ${this.tapes.has(i) ? pick(t.title) : '— — —'}</div>`).join('');
     const d = settings.lang === 'en' ? this.diff.label[0] : this.diff.label[1];
-    this.hud.showLog(`<h3>${tr('logT')}</h3><div>${this.objectiveText.replace(/\n/g, '<br>')}</div><br><div>${tr('tapesFound')} ${this.tapes.size}/6</div>${rows}<br><div class="dim">${fmtTime(this.playTime)} · ${d}</div>`);
-  }
-
-  // ------------------------------------------------------------------ strobe
-  strobe() {
-    if (this.strobeCd > 0) { this.hud.message(tr('flashRecharge'), 1.2); return; }
-    if (this.flashCharges <= 0) { this.hud.message(tr('noFlash'), 1.5); this.audio.click(0.4); return; }
-    this.flashCharges--; this.strobeCd = 2.5;
-    this.updateObjective();
-    this.audio.strobe();
-    setTimeout(() => {
-      this.hud.flash();
-      this.strobeLight.intensity = 900;
-      this.rig.shake = Math.max(this.rig.shake, 0.3);
-      const E = this.entity;
-      if (!E.active || this.state !== 'play') return;
-      const chest = E.pos.clone().setY(E.pos.y + 1.2);
-      const dist = E.distanceTo(this.rig.pos);
-      if (dist < 15 && (this.canSee(chest) || dist < 2.5)) {
-        E.hide();
-        this.audio.scream();
-        postUniforms.glitch.value = 1;
-        this.hud.message(tr('banished'), 2.5);
-        this.banishTimer = 14 / this.diff.monster;
-      }
-    }, 220);
+    this.hud.showLog(`<h3>${tr('logT')}</h3><div>${esc(this.objectiveText).replace(/\n/g, '<br>')}</div><br>`
+      + `<div>${tr('cluesT')} ${this.clues.size}/${CLUE_ORDER.length}</div>${clueRows}<br>`
+      + `<div>${tr('tapesFound')} ${this.tapes.size}/6</div>${tapeRows}<br><div class="dim">${fmtTime(this.playTime)} · ${d}</div>`);
   }
 
   // ------------------------------------------------------------------ input
   onKey(e: KeyboardEvent) {
     if (this.state === 'play') {
-      if (this.keypadKey(e)) { e.preventDefault(); return; }
+      if (this.padKey(e)) { e.preventDefault(); return; }
       if (e.code === 'KeyE') {
         if (this.hud.noteOpen) { this.hud.showNote(null); return; }
         if (this.current) this.current.action();
@@ -406,7 +501,7 @@ export class Game {
         if (this.battery <= 0) { this.hud.message(tr('battDepleted'), 2); return; }
         this.flashOn = !this.flashOn; this.audio.click(this.flashOn ? 1.2 : 0.8);
       } else if (e.code === 'KeyQ') {
-        this.strobe();
+        this.toggleUV();
       } else if (e.code === 'Tab') {
         e.preventDefault();
         if (!e.repeat) this.showLog();
@@ -414,7 +509,15 @@ export class Game {
         this.hud.showNote(null);
       }
     }
-    if (e.code === 'KeyC' && (this.state === 'play' || this.state === 'tour') && this.keypadCode === null) this.toggleTour();
+    if (e.code === 'KeyC' && (this.state === 'play' || this.state === 'tour') && this.padCode === null) this.toggleTour();
+  }
+
+  toggleUV() {
+    if (!this.hasUV) { this.hud.message(tr('noUV'), 1.5); this.audio.click(0.4); return; }
+    this.uvMode = !this.uvMode;
+    if (this.uvMode && !this.flashOn && this.battery > 0) this.flashOn = true;
+    this.audio.click(this.uvMode ? 1.6 : 0.9);
+    this.hud.message(tr(this.uvMode ? 'uvOn' : 'uvOff'), 1.2);
   }
 
   toggleTour() {
@@ -423,12 +526,10 @@ export class Game {
       this.rig.override = null;
       this.rig.enabled = true;
       this.rig.ground = groundY(this.rig.pos.x, this.rig.pos.z);
-      if (this.entity.active) this.entity.group.visible = true;
       this.hud.message(tr('manual'), 1.5);
     } else {
       this.state = 'tour';
       this.rig.enabled = false;
-      this.entity.group.visible = false;
       this.tourIdx = 0; this.tourT = 0;
       this.tourFrom = { pos: this.rig.camera.position.clone(), yaw: this.rig.yaw, pitch: this.rig.pitch };
       this.hud.message(tr('autoPatrol'), 2.5);
@@ -446,43 +547,52 @@ export class Game {
 
   // ------------------------------------------------------------------ save / load
   save(force = false) {
-    if (this.frozenShot >= 0 || this.state === 'ending') return;
+    if (this.frozenShot >= 0 || this.state === 'ending' || this.state === 'title') return;
     if (!force && this.saveCd > 0) return;
     this.saveCd = 1;
-    const L = this.level;
+    const L = this.level, P = this.pz;
+    if (this.state === 'play') this.checkpoint = { x: this.rig.pos.x, z: this.rig.pos.z, yaw: this.rig.yaw };
     const taken: number[] = [];
     for (let i = 0; i < this.initialPickups; i++) if (!L.pickups[i].obj.visible) taken.push(i);
     const d: SaveData = {
       taken, fusesHeld: this.fusesHeld, fusesFound: this.fusesFound, fusesInstalled: this.fusesInstalled,
       hasKeycard: this.hasKeycard, secOpen: L.secOpening, storOpen: L.storOpening, vendingUses: this.vendingUses,
-      tapes: [...this.tapes], flashCharges: this.flashCharges, battery: this.battery, checkpoint: this.checkpoint,
-      powerRestored: this.powerRestored, time: this.playTime, deaths: this.deaths, difficulty: this.diffKey,
+      tapes: [...this.tapes], battery: this.battery, hasUV: this.hasUV, checkpoint: this.checkpoint,
+      powerRestored: this.powerRestored,
+      puzzles: { safe: P.safeOpen, sump: P.sumpDrained, locker: P.lockerOpen, valves: [...P.valves] },
+      clues: [...this.clues], mistakes: this.mistakes,
+      time: this.playTime, difficulty: this.diffKey,
     };
     writeSave(d);
   }
-  diffKey: keyof typeof DIFF = settings.difficulty;
 
   load(d: SaveData) {
-    const L = this.level;
+    const L = this.level, P = this.pz;
     this.diffKey = d.difficulty in DIFF ? d.difficulty : 'normal';
     this.diff = DIFF[this.diffKey];
     for (const i of d.taken) if (L.pickups[i]) L.pickups[i].obj.visible = false;
     this.fusesHeld = d.fusesHeld; this.fusesFound = d.fusesFound; this.fusesInstalled = d.fusesInstalled;
     for (let i = 0; i < this.fusesInstalled; i++) (L.fuseSlots[i].material as THREE.MeshBasicMaterial).color.setRGB(0.1, 2.2, 0.4);
     this.hasKeycard = d.hasKeycard;
+    this.hasUV = !!d.hasUV;
     if (d.secOpen) { L.secOpening = true; L.secLed.color.setRGB(0.1, 3, 0.3); setPortal('SEC', true); }
     if (d.storOpen) { L.storOpening = true; L.storLed.color.setRGB(0.1, 3, 0.3); setPortal('STOR', true); }
+    const pzs = d.puzzles ?? { safe: false, sump: false, locker: false, valves: [0, 0, 0] };
+    if (pzs.safe) { P.safeOpen = true; P.safeT = 1; P.safeLed.color.setRGB(0.1, 3, 0.3); }
+    if (pzs.sump) { P.sumpDrained = true; P.waterT = 1; }
+    if (pzs.locker) { P.lockerOpen = true; P.lockerT = 1; }
+    if (Array.isArray(pzs.valves) && pzs.valves.length === 3) P.valves = pzs.valves.map((v) => ((v | 0) % 4 + 4) % 4);
+    this.clues = new Set((d.clues ?? []).filter((c): c is ClueId => (CLUE_ORDER as string[]).includes(c)));
+    this.mistakes = d.mistakes ?? 0;
     this.vendingUses = d.vendingUses;
     this.tapes = new Set(d.tapes);
-    this.flashCharges = d.flashCharges; this.battery = d.battery;
+    this.battery = d.battery;
     this.checkpoint = d.checkpoint;
-    this.playTime = d.time; this.deaths = d.deaths;
-    this.awake = this.fusesFound > 0;
+    this.playTime = d.time;
     if (d.powerRestored) this.restorePower(true);
     this.rig.reset(d.checkpoint.x, d.checkpoint.z, d.checkpoint.yaw);
     this.lastZone = zoneOf(d.checkpoint.x, d.checkpoint.z).id;
     this.hud.setCamLabel(`CAM 02 / ${zoneOf(d.checkpoint.x, d.checkpoint.z).label}`);
-    if (this.awake) setTimeout(() => { if (this.state === 'play' && !this.entity.active) this.spawnEntityFar(16); }, 6000);
     this.updateObjective();
   }
 
@@ -491,42 +601,33 @@ export class Game {
     const L = this.level;
     if (this.state === 'tour') this.updateTour(dt);
     if (this.frozenShot >= 0) this.freezeShot(this.frozenShot);
-    if (this.state === 'play') this.playTime += dt;
-    this.saveCd -= dt;
-    this.strobeCd -= dt;
-    this.strobeLight.position.copy(this.rig.camera.position);
-    this.strobeLight.intensity *= Math.exp(-dt * 14);
-    if (this.strobeLight.intensity < 1) this.strobeLight.intensity = 0;
-    this.hud.setFlash(this.flashCharges, this.strobeCd <= 0);
-    this.hud.setStamina(this.rig.stamina, dt);
-    if (this.banishTimer !== null) {
-      this.banishTimer -= dt;
-      if (this.banishTimer <= 0 && this.state === 'play') { this.banishTimer = null; this.spawnEntityFar(18); }
+    if (this.state === 'play') {
+      this.playTime += dt;
+      this.autosave -= dt;
+      if (this.autosave <= 0) { this.autosave = 30; this.save(true); }
     }
+    this.saveCd -= dt;
+    this.hud.setUV(this.hasUV, this.uvMode && this.flashOn);
 
-    // blackouts
+    // brown-outs: the old substation still sags now and then
     if (this.blackoutLeft > 0) {
       this.blackoutLeft -= dt;
       if (this.blackoutLeft <= 0) L.powerTarget = 1;
-    } else if (this.entity.active && this.state === 'play') {
+    } else if (this.state === 'play' && this.fusesFound > 0 && this.frozenShot < 0) {
       this.blackoutTimer -= dt;
       if (this.blackoutTimer <= 0) {
-        this.blackoutTimer = ((this.powerRestored ? 10 : 22) + Math.random() * 20) * this.diff.blackout;
-        L.powerTarget = 0.0; this.blackoutLeft = 0.9 + Math.random() * 1.3;
+        this.blackoutTimer = ((this.powerRestored ? 25 : 35) + Math.random() * 35) * this.diff.blackout;
+        L.powerTarget = 0.0; this.blackoutLeft = 0.6 + Math.random() * 0.9;
         if (Math.random() < 0.5) this.audio.distantBang();
       }
     }
 
-    // zone mood: camera label, fog, rain level, checkpoint
+    // zone mood: camera label, fog, rain level
     const zone = zoneOf(this.rig.pos.x, this.rig.pos.z);
     if (this.state !== 'tour' && this.frozenShot < 0 && zone.id !== this.lastZone) {
       this.lastZone = zone.id;
       this.hud.setCamLabel(`CAM 02 / ${zone.label}`);
-      if (['B', 'LOCK', 'SEC', 'STOR', 'STAIR', 'BOIL'].includes(zone.id) && this.checkpoint.z > -40) {
-        this.checkpoint = { x: 0.6, z: -40.5, yaw: -Math.PI / 2 };
-        this.save(true);
-        this.hud.message(tr('saved'), 1.5);
-      }
+      this.save();
     }
     const fog = this.scene.fog as THREE.FogExp2;
     fog.density += ((FOG[zone.id] ?? 0.035) - fog.density) * Math.min(1, dt * 1.5);
@@ -548,7 +649,13 @@ export class Game {
     this.flashlight.target.position.copy(this.flashlight.position).addScaledVector(this.flashDir, 5);
     if (this.flashOn) { this.battery = Math.max(0, this.battery - dt * 0.3 * this.diff.drain); if (this.battery <= 0) this.flashOn = false; }
     const flick = this.battery < 15 && Math.random() < 0.08 ? 0.3 : 1;
-    this.flashlight.intensity = this.flashOn ? 38 * flick : 0;
+    const uv = this.uvMode && this.hasUV;
+    this.flashlight.color.set(uv ? '#6a3dff' : '#eef6ff');
+    this.flashlight.angle = uv ? 0.36 : 0.42;
+    this.flashlight.intensity = this.flashOn ? (uv ? 20 : 38) * flick : 0;
+    uvU.on.value = this.flashOn && uv ? flick : 0;
+    (uvU.pos.value as THREE.Vector3).copy(this.flashlight.position);
+    (uvU.dir.value as THREE.Vector3).copy(this.flashDir);
 
     // rolling items from the vending machine
     for (const r of this.rolling) {
@@ -559,7 +666,6 @@ export class Game {
     }
 
     if (this.state === 'play') this.updatePlay(dt);
-    if (this.state === 'dying') this.updateDying(dt);
     if (this.state === 'ending') this.updateEnding(dt);
     void t;
   }
@@ -589,28 +695,27 @@ export class Game {
     return true;
   }
 
-  private hiddenPoint(x: number, z: number) {
-    const y = groundY(x, z);
-    return !this.canSee(new THREE.Vector3(x, y + 1.6, z)) && !this.canSee(new THREE.Vector3(x, y + 0.4, z));
-  }
-
-  private zoneOpen(zone: string) {
-    if (zone === 'SEC') return this.level.secOpening;
-    if (zone === 'STOR') return this.level.storOpening;
-    return true;
-  }
-
-  private spawnEntityFar(minDist: number) {
-    const p = this.rig.pos;
-    const ok = candidatePoints().filter((c) => this.zoneOpen(c.zone) && Math.hypot(c.x - p.x, c.z - p.z) > minDist && this.hiddenPoint(c.x, c.z));
-    const near = ok.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < minDist + 14);
-    const pool = near.length ? near : ok;
-    const pk = pool.length ? pool[Math.floor(Math.random() * pool.length)] : { x: 0, z: -34 };
-    this.entity.spawnAt(pk.x, pk.z);
+  /** Has the UV cone just swept over a hidden marking? */
+  private checkUvMarks() {
+    if (!(uvU.on.value as number)) return;
+    this.rig.camera.updateMatrixWorld();
+    const from = this.flashlight.position;
+    for (const m of this.pz.uvMarks) {
+      if (m.seen) continue;
+      const p = m.mesh.position;
+      const d = p.clone().sub(from);
+      const dist = d.length();
+      if (dist > 6.5 || d.normalize().dot(this.flashDir) < 0.93) continue;
+      if (!this.canSee(p)) continue;
+      m.seen = true;
+      this.audio.stinger(0.18);
+      this.hud.message(tr(m.msg), 4);
+      if (m.clue) this.addClue(m.clue);
+    }
   }
 
   private updatePlay(dt: number) {
-    const L = this.level, E = this.entity, rig = this.rig;
+    const L = this.level, rig = this.rig;
     // interaction target
     let best: Interactable | null = null, bestScore = Infinity;
     const cam = rig.camera;
@@ -627,59 +732,14 @@ export class Game {
       if (score < bestScore) { bestScore = score; best = it; }
     }
     this.current = best;
-    this.hud.setPrompt(this.hud.noteOpen || this.keypadCode !== null ? null : best ? best.label() : null);
-    if (this.keypadCode !== null && L.keypadPos.distanceTo(cam.position) > 2.6) this.closeKeypad();
+    this.hud.setPrompt(this.hud.noteOpen || this.padCode !== null ? null : best ? best.label() : null);
+    if (this.pad && this.pad.pos.distanceTo(cam.position) > 2.8) { if (this.pad.letters) this.resetLevers(); this.closePad(); }
 
-    // the visitor
-    if (E.active) {
-      E.speed = this.monsterSpeed();
-      const gy = E.pos.y;
-      const head = E.pos.clone().setY(gy + 2.0), chest = E.pos.clone().setY(gy + 1.2), feet = E.pos.clone().setY(gy + 0.4);
-      const inView = this.canSee(head) || this.canSee(chest) || this.canSee(feet);
-      const dist = E.distanceTo(rig.pos) + Math.abs(gy - rig.ground) * 0.5;
-      let lit = false;
-      if (this.flashOn && dist < 16) {
-        const toE = chest.clone().sub(this.flashlight.position).normalize();
-        lit = toE.dot(this.flashDir) > Math.cos(0.42) && inView;
-      }
-      const dark = L.power < 0.35;
-      const seen = inView && (!dark || lit);
-      E.update(dt, rig.pos, !seen, L.wallColliders);
+    this.checkUvMarks();
 
-      if (inView && !this.seenPrev && this.stingerCd <= 0 && dist < 22) {
-        this.audio.stinger(dist < 8 ? 0.7 : 0.4);
-        this.stingerCd = 9;
-        rig.shake = Math.max(rig.shake, dist < 8 ? 0.6 : 0.2);
-      }
-      this.seenPrev = inView;
-      this.stingerCd -= dt;
-
-      // relocate behind the player if it has been lost for too long
-      this.teleportCd -= dt;
-      if (!inView && E.unseenTime > 9 && dist > 13 && this.teleportCd <= 0) {
-        this.teleportCd = 12;
-        const back = new THREE.Vector3(Math.sin(rig.yaw), 0, Math.cos(rig.yaw));
-        const opts = candidatePoints().filter((c) => {
-          if (!this.zoneOpen(c.zone)) return false;
-          const dx = c.x - rig.pos.x, dz = c.z - rig.pos.z, d = Math.hypot(dx, dz);
-          return d > 7 && d < 12 && (dx * back.x + dz * back.z) / d > 0.3 && this.hiddenPoint(c.x, c.z);
-        });
-        if (opts.length) { const o = opts[Math.floor(Math.random() * opts.length)]; E.pos.set(o.x, groundY(o.x, o.z), o.z); }
-      }
-
-      const presence = THREE.MathUtils.clamp(1 - (dist - 1) / 9, 0, 1);
-      this.audio.presence = presence;
-      postUniforms.glitch.value = Math.max((postUniforms.glitch.value as number) * Math.exp(-dt * 3), presence * presence * 0.5 + (inView && dist < 5 ? 0.25 : 0) + (dark ? 0.15 : 0));
-      postUniforms.staticAmt.value = Math.pow(presence, 4) * 0.12;
-      postUniforms.redTint.value = Math.pow(presence, 2) * 0.35;
-      E.eyeMat.color.setScalar(dark ? 3 : 1.4);
-
-      if (dist < 0.85) this.die();
-    } else {
-      this.audio.presence = 0;
-      postUniforms.glitch.value = Math.max((postUniforms.glitch.value as number) * Math.exp(-dt * 3), L.power < 0.35 ? 0.15 : 0);
-      postUniforms.staticAmt.value = 0; postUniforms.redTint.value = 0;
-    }
+    this.audio.presence = 0;
+    postUniforms.glitch.value = Math.max((postUniforms.glitch.value as number) * Math.exp(-dt * 3), L.power < 0.35 ? 0.15 : 0);
+    postUniforms.staticAmt.value = 0; postUniforms.redTint.value = 0;
 
     // ending: walk into the lift car
     if (this.powerRestored && L.liftOpen > 0.7 && rig.pos.z < -45.3 && rig.pos.x > -1.6 && rig.pos.x < 0.4) this.startEnding();
@@ -693,6 +753,7 @@ export class Game {
     if (this.state !== 'play') return;
     this.state = 'paused';
     this.hud.showLog(null);
+    this.save(true);
     this.onPauseRequest();
   }
 
@@ -714,77 +775,20 @@ export class Game {
     if (this.state === 'paused') this.onPauseRequest();
   }
 
-  die() {
-    this.state = 'dying';
-    this.dyingT = 0;
-    this.deaths++;
-    this.rig.enabled = false;
-    if (this.keypadCode !== null) this.closeKeypad();
-    this.hud.showNote(null);
-    this.audio.scream();
-    this.rig.shake = 2;
-    const cam = this.rig.camera;
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).setY(0).normalize();
-    this.entity.pos.set(cam.position.x + fwd.x * 0.55, this.rig.ground + EYE - 2.01, cam.position.z + fwd.z * 0.55);
-    this.entity.group.position.copy(this.entity.pos);
-    this.entity.group.visible = true;
-    this.entity.eyeMat.color.setScalar(6);
-  }
-
-  private updateDying(dt: number) {
-    this.dyingT += dt;
-    const t = this.dyingT;
-    const cam = this.rig.camera;
-    this.entity.group.lookAt(cam.position.x, this.entity.group.position.y, cam.position.z);
-    this.entity.group.rotateY(Math.PI);
-    postUniforms.glitch.value = 1;
-    postUniforms.staticAmt.value = Math.min(1, t * 0.7);
-    postUniforms.redTint.value = 0.6;
-    if (t > 1.4) {
-      postUniforms.blackout.value = 1;
-      if (this.state === 'dying') {
-        this.state = 'dead';
-        document.exitPointerLock?.();
-        this.audio.presence = 0;
-        this.save(true);
-        this.showOverlay(`<h1 class="glitch">${tr('signalLost')}</h1><p>${tr('noResponse')}</p><p class="small">${tr('rewind')}</p>`);
-      }
-    }
-  }
-
-  /** Back to the last checkpoint. Also used by "restart from checkpoint" in the pause menu. */
-  respawn() {
-    postUniforms.blackout.value = 0; postUniforms.glitch.value = 0; postUniforms.staticAmt.value = 0; postUniforms.redTint.value = 0;
-    this.entity.group.rotation.set(0, 0, 0);
-    const cp = this.checkpoint;
-    this.rig.reset(cp.x, cp.z, cp.yaw);
-    this.rig.enabled = true;
-    this.battery = Math.max(this.battery, 40);
-    this.level.powerTarget = 1; this.blackoutLeft = 0; this.blackoutTimer = 25;
-    if (this.awake) {
-      this.entity.hide();
-      setTimeout(() => { if (this.state === 'play' && !this.entity.active) this.spawnEntityFar(16); }, 6000);
-    }
-    this.state = 'play';
-    this.hideOverlay();
-    this.hud.message(tr('rewound'), 2);
-    this.lockGrace = 1.5;
-    this.rig.lock();
-  }
-
   startEnding() {
+    if (this.pad) this.closePad();
     this.state = 'ending';
     this.endingT = 0;
     this.rig.enabled = false;
-    this.entity.hide();
     this.audio.presence = 0;
     clearSave();
   }
 
   private rank() {
     let score = this.tapes.size;
-    score -= this.deaths * 1.5;
-    score += this.playTime < 480 ? 3 : this.playTime < 720 ? 2 : this.playTime < 1080 ? 1 : 0;
+    score += this.playTime < 900 ? 3 : this.playTime < 1260 ? 2 : this.playTime < 1800 ? 1 : 0;
+    score += this.clues.size >= CLUE_ORDER.length ? 1 : 0;
+    score -= Math.min(4, this.mistakes * 0.5);
     score += this.diffKey === 'nightmare' ? 2 : this.diffKey === 'easy' ? -1 : 0;
     return score >= 8 ? 'S' : score >= 6 ? 'A' : score >= 3.5 ? 'B' : score >= 1 ? 'C' : 'D';
   }
@@ -804,7 +808,7 @@ export class Game {
       const d = settings.lang === 'en' ? this.diff.label[0] : this.diff.label[1];
       this.showOverlay(`<h1>${tr('endT')}</h1><p>CAM 02 / LIFT B — 03:${String(10 + Math.floor(this.playTime) % 49).padStart(2, '0')}</p>
         <p class="small">${tr('endBody')}</p>
-        <p style="margin-top:1.4em">${tr('endStats', fmtTime(this.playTime), this.deaths, this.tapes.size, d)}</p>
+        <p style="margin-top:1.4em">${tr('endStats', fmtTime(this.playTime), this.mistakes, this.tapes.size, this.clues.size, CLUE_ORDER.length, d)}</p>
         <p style="font-size:42px;font-weight:900;margin:.3em 0;text-shadow:2px 0 #ff2a1f,-2px 0 #23d6ff">${tr('rank')} ${rank}</p>
         <p class="small">${tr('playAgain')}</p>`);
     }

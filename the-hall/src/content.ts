@@ -1,5 +1,5 @@
 // Gameplay content: the keypad-locked storage door (code painted in B2), six cassette tapes,
-// strobe flash cells, and their props.
+// the UV lamp, and their props. Puzzle props live in puzzles.ts.
 import * as THREE from 'three/webgpu';
 import type { Level } from './corridorBuilder';
 import { setPortal } from './nav';
@@ -30,14 +30,18 @@ export function makeTape(L: Level, n: number, x: number, y: number, z: number, r
   return m;
 }
 
-export function makeFlashCell(L: Level, x: number, y: number, z: number) {
+export function makeUvLamp(L: Level, x: number, y: number, z: number) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.11, 14), new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.35, metalness: 0.8 }));
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0295, 0.0295, 0.025, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.2, 3.4) }));
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 10), new THREE.MeshStandardMaterial({ color: 0xc8ccd0, metalness: 1, roughness: 0.3 }));
-  cap.position.y = 0.065;
-  g.add(body, band, cap);
-  g.position.set(x, y + 0.055, z);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.17, 14), new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.4, metalness: 0.6 }));
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.026, 0.05, 14), new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.3, metalness: 0.8 }));
+  head.position.y = 0.105;
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.03, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 0.4, 3.6) }));
+  lens.rotation.x = -PI / 2; lens.position.y = 0.131;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0235, 0.0235, 0.02, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.3, 2.4) }));
+  band.position.y = -0.03;
+  g.add(body, head, lens, band);
+  g.rotation.z = PI / 2; g.rotation.y = 0.3;
+  g.position.set(x, y + 0.035, z);
   L.root.add(g);
   return g;
 }
@@ -94,7 +98,7 @@ export function buildContent(L: Level) {
     // note taped beside the door
     const note = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.27), new THREE.MeshStandardMaterial({ color: 0xd9d4c2, roughness: 0.9 }));
     note.rotation.set(0, PI, 0.06); note.position.set(25.9, 1.45, -38.52); L.root.add(note);
-    L.notes.push({ mesh: note, lines: ['STORAGE — CODE CHANGED', '', 'Someone keeps taking the', 'batteries. New code is on', 'the wall downstairs,', 'boiler room.', '', 'Stop writing it on the door.', '— MAINT. / B2'] });
+    L.notes.push({ mesh: note, clue: 'storHint', lines: ['STORAGE — CODE CHANGED', '', 'Someone keeps taking the', 'batteries. New code is on', 'the wall downstairs,', 'boiler room.', '', 'Stop writing it on the door.', '— MAINT. / B2'] });
     setPortal('STOR', false);
     L.extraUpdates.push((dt) => {
       if (L.storOpening && L.storOpen < 1) {
@@ -125,9 +129,7 @@ export function buildContent(L: Level) {
   ];
   tapes.forEach(([x, y, z, r], i) => L.addPickup('tape', makeTape(L, i + 1, x, y, z, r)));
 
-  // ================================================================ strobe flash cells
-  for (const [x, y, z] of [[27.6, 1.53, -32.35], [26.6, 1.53, -32.3], [6.9, 0, -22.7], [19.2, 0.78, -32.7]] as const) {
-    L.addPickup('flash', makeFlashCell(L, x, y, z));
-  }
+  // ================================================================ UV lamp (storage shelf)
+  L.addPickup('uv', makeUvLamp(L, 27.6, 1.53, -32.35));
   void dm;
 }

@@ -36,22 +36,26 @@ export function saveSettings() {
   for (const f of listeners) f();
 }
 
+// Difficulty: torch drain, how often the building browns out, and whether the objective line
+// carries a nudge toward the next puzzle. The 'nightmare' key is kept for old saves; it is shown as HARD.
 export const DIFF = {
-  easy: { monster: 0.75, drain: 0.6, blackout: 1.5, flash: 2, label: ['EASY', '简单'] },
-  normal: { monster: 1, drain: 1, blackout: 1, flash: 1, label: ['NORMAL', '普通'] },
-  nightmare: { monster: 1.3, drain: 1.5, blackout: 0.65, flash: 0, label: ['NIGHTMARE', '噩梦'] },
+  easy: { drain: 0.5, blackout: 1.6, hints: true, label: ['EASY', '简单'] },
+  normal: { drain: 1, blackout: 1, hints: false, label: ['NORMAL', '普通'] },
+  nightmare: { drain: 1.6, blackout: 0.6, hints: false, label: ['HARD', '困难'] },
 } as const;
 
 // ------------------------------------------------------------------ save game (checkpoint)
-const SAVE = 'thehall.save.v1';
+const SAVE = 'thehall.save.v2';
 export interface SaveData {
   taken: number[];
   fusesHeld: number; fusesFound: number; fusesInstalled: number;
   hasKeycard: boolean; secOpen: boolean; storOpen: boolean; vendingUses: number;
-  tapes: number[]; flashCharges: number; battery: number;
+  tapes: number[]; battery: number; hasUV: boolean;
   checkpoint: { x: number; z: number; yaw: number };
   powerRestored: boolean;
-  time: number; deaths: number; difficulty: Difficulty;
+  puzzles: { safe: boolean; sump: boolean; locker: boolean; valves: number[] };
+  clues: string[]; mistakes: number;
+  time: number; difficulty: Difficulty;
 }
 export function writeSave(d: SaveData) { try { localStorage.setItem(SAVE, JSON.stringify(d)); } catch { /* ignore */ } }
 export function readSave(): SaveData | null {

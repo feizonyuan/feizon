@@ -84,15 +84,8 @@ export class BodycamRig {
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
     }
     const wantSprint = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) && (ix !== 0 || iz !== 0);
-    this.sprinting = wantSprint && !this.exhausted && this.stamina > 0;
-    if (this.sprinting) {
-      this.stamina = Math.max(0, this.stamina - dt / 5.5);
-      if (this.stamina <= 0) { this.exhausted = true; this.onExhausted(); }
-    } else {
-      this.stamina = Math.min(1, this.stamina + dt / (this.exhausted ? 7 : 4.5));
-      if (this.exhausted && this.stamina > 0.4) this.exhausted = false;
-    }
-    const maxSpeed = this.sprinting ? 3.4 : this.exhausted ? 1.5 : 2.0;
+    this.sprinting = wantSprint; // no stamina: nothing is chasing you any more
+    const maxSpeed = this.sprinting ? 3.2 : 2.0;
     const len = Math.hypot(ix, iz) || 1;
     ix /= len; iz /= len;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);

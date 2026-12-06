@@ -8,8 +8,9 @@ import { mulberry32 } from './proceduralTextures';
 import { buildExpansion } from './expansion';
 import { buildDressing } from './dressing';
 import { buildContent } from './content';
+import { buildPuzzles, type Puzzles, type ClueId } from './puzzles';
 
-export type PickupKind = 'fuse' | 'battery' | 'keycard' | 'tape' | 'flash';
+export type PickupKind = 'fuse' | 'battery' | 'keycard' | 'tape' | 'uv';
 
 export interface AABB { x0: number; x1: number; z0: number; z1: number; enabled?: boolean; tag?: string }
 
@@ -90,7 +91,8 @@ export class Level {
   boilerPos = new THREE.Vector3();
   vendingTray!: THREE.Vector3;
   vendingSignMat!: THREE.MeshBasicMaterial;
-  notes: { mesh: THREE.Object3D; lines: string[] }[] = [];
+  notes: { mesh: THREE.Object3D; lines: string[]; clue?: ClueId }[] = [];
+  pz!: Puzzles;
   breakerPos = new THREE.Vector3(2.08, 1.45, -15.6);
   vendingPos = new THREE.Vector3(1.4, 1.0, -18.5);
   ledMats: THREE.MeshBasicMaterial[] = [];
@@ -123,6 +125,7 @@ export class Level {
     buildExpansion(this);
     buildDressing(this);
     buildContent(this);
+    this.pz = buildPuzzles(this);
     this.buildDebris();
     this.buildAmbient();
   }
@@ -400,11 +403,8 @@ export class Level {
       r.position.set(3.0 + this.rnd() * 1.8, 0.03, -8.3 - this.rnd() * 1.8); r.rotation.set(this.rnd() * 3, this.rnd() * 3, 0);
       this.root.add(r);
     }
-    // fuse 1 on the desk
-    this.addPickup('fuse', this.makeFuse(5.3, 0.79, -5.6));
-    this.notes.push({ mesh: this.makeNote(4.6, 0.785, -5.55, 0.3), lines: [
-      'NIGHT LOG — 11/19', '', 'The breaker blew again.', 'Needs 3 fuses. Spares are', 'somewhere in B. Gate at the', 'end of A is open.',
-      '', 'Something stands at the', 'end of the hall when the', 'lights dip. It only moves', 'when nobody is looking.' ] });
+    this.notes.push({ mesh: this.makeNote(4.6, 0.785, -5.55, 0.3), clue: 'safe', lines: [
+      'NIGHT LOG — 11/19', '', 'Breaker blew again. Needs', '3 fuses. Spares:', '', ' 1 — wall safe, this room.', '     Code = the time the', '     power died. (clock)', ' 2 — dropped in the pump', '     room sump. Drain it.', ' 3 — locked in Security.', '', 'Tanaka has the keycard.' ] });
   }
 
   makeFuse(x: number, y: number, z: number) {
@@ -653,8 +653,8 @@ export class Level {
     this.addPickup('battery', this.makeBattery(7.7, 0.7, -27.35));
     // puddle-side props
     this.box(this.mats.darkMetal, 7.6, 8.15, 0, 1.6, -22.2, -23.0, { collide: true }); // cabinet
-    this.notes.push({ mesh: this.makeNote(7.55, 0.705, -27.0, -0.5), lines: [
-      'PUMP 07 — MAINT.', '', 'Pump runs on its own.', 'Nobody switched it on.', '', 'If the lights die,', 'keep your torch on it.', 'Walk backwards.', 'Do not turn around.' ] });
+    this.notes.push({ mesh: this.makeNote(7.55, 0.705, -27.0, -0.5), clue: 'pump', lines: [
+      'PUMP 07 — MAINT.', '', 'Sump flooded again. Someone', 'dropped a spare fuse in it.', '', 'To drain: set line pressure', 'to EXACTLY 13 BAR.', '', 'Per quarter turn:', '  RED +1 · YELLOW +2 · BLUE +4', '', 'Over 16 the relief valve', 'blows and everything resets.' ] });
     // hum source position
     this.pumpPos = new THREE.Vector3(5.5, 1, zc);
   }
