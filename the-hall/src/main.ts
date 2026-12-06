@@ -8,13 +8,16 @@ import { Hud } from './hud';
 import { Entity } from './entity';
 import { Game, SHOTS } from './game';
 import { Cctv } from './cctv';
+import { Menu } from './menu';
+import { settings, onSettingsChange, readSave, clearSave, DIFF, type SaveData } from './settings';
+import { tr } from './i18n';
 
 const params = new URLSearchParams(location.search);
 
 async function boot() {
   const app = document.getElementById('app')!;
   const renderer = new THREE.WebGPURenderer({ antialias: false, forceWebGL: params.has('webgl') });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, params.has('hq') ? 2 : 1.5));
+  renderer.setPixelRatio(1);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -32,7 +35,7 @@ async function boot() {
   camera.position.set(0, EYE, -1.5);
 
   const level = new Level(scene);
-  buildCity(scene);
+  const city = buildCity(scene);
   level.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const entity = new Entity(scene);
   entity.group.traverse((o) => { o.castShadow = true; });
@@ -47,39 +50,81 @@ async function boot() {
   rig.onLockError = () => game.onLockError();
   (window as any).__game = game;
 
-  // ---------------------------------------------------------- title / overlay clicks
-  const title = document.getElementById('title')!;
-  const startGame = () => {
-    title.style.display = 'none';
+  // ---------------------------------------------------------- settings
+  const applySettings = () => {
+    rig.sensitivity = 0.0022 * settings.sensitivity;
+    rig.invertY = settings.invertY;
+    audio.setVolume(settings.volume);
+    baseExposure.value = settings.brightness;
+    postUniforms.distortion.value = 0.32 * settings.distortion;
+    postUniforms.ca.value = 0.0035 * (0.3 + 0.7 * settings.distortion);
+    const dpr = window.devicePixelRatio || 1;
+    const pr = settings.quality === 'low' ? 0.7 : settings.quality === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, params.has('hq') ? 2 : 1.75);
+    if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); renderer.setSize(window.innerWidth, window.innerHeight); }
+    game.flashlight.castShadow = settings.quality !== 'low';
+    if (game.state !== 'title') game.updateObjective();
+  };
+  onSettingsChange(applySettings);
+
+  // ---------------------------------------------------------- title / menus
+  let humsAdded = false;
+  const startGame = (save: SaveData | null) => {
+    menu.hideTitle();
     audio.start();
-    audio.addHum(level.vendingPos, 60, 'sawtooth', 0.08, 300);
-    audio.addHum(level.pumpPos, 33, 'sawtooth', 0.22, 220);
-    audio.addHum(level.boilerPos, 27, 'sawtooth', 0.35, 160);
-    audio.addHum(new THREE.Vector3(17, 1.2, -32.5), 15734 / 128, 'sine', 0.01, 3000);
-    audio.addHum(new THREE.Vector3(5.4, 3, -8), 100, 'square', 0.012, 2500);
-    audio.addHum(new THREE.Vector3(5.4, 3, -24), 100, 'square', 0.012, 2500);
+    applySettings();
+    if (!humsAdded) {
+      humsAdded = true;
+      audio.addHum(level.vendingPos, 60, 'sawtooth', 0.08, 300);
+      audio.addHum(level.pumpPos, 33, 'sawtooth', 0.22, 220);
+      audio.addHum(level.boilerPos, 27, 'sawtooth', 0.35, 160);
+      audio.addHum(new THREE.Vector3(17, 1.2, -32.5), 15734 / 128, 'sine', 0.01, 3000);
+      audio.addHum(new THREE.Vector3(5.4, 3, -8), 100, 'square', 0.012, 2500);
+      audio.addHum(new THREE.Vector3(5.4, 3, -24), 100, 'square', 0.012, 2500);
+      audio.addHum(new THREE.Vector3(-3.4, 1.8, -12), 120, 'sawtooth', 0.006, 1800); // facade neon
+      audio.addHum(new THREE.Vector3(23.8, 2.5, -49), 120, 'sawtooth', 0.01, 1800); // rooftop sign
+    }
     game.state = 'play';
     game.lockGrace = 1.5;
     hud.setVisible(true);
-    hud.message('NIGHT PATROL — CORRIDOR A. THE DOOR LOCKED BEHIND YOU.', 5);
+    if (save) { game.load(save); hud.message(tr('rewound'), 3); }
+    else {
+      clearSave();
+      game.diffKey = settings.difficulty; game.diff = DIFF[settings.difficulty]; game.flashCharges = game.diff.flash;
+      game.updateObjective();
+      hud.message(tr('intro'), 5);
+      game.playDispatch();
+    }
     rig.lock();
   };
-  title.addEventListener('click', startGame);
-  document.getElementById('overlay')!.addEventListener('click', () => {
-    if (game.state === 'paused') game.resume();
-    else if (game.state === 'dead') game.respawn();
+  const menu = new Menu({
+    newGame: () => startGame(null),
+    continueGame: () => startGame(readSave()),
+    resume: () => { overlayEl.innerHTML = `<h1>${tr('paused')}</h1><p>${tr('resuming')}</p>`; game.resume(); },
+    restart: () => { game.state = 'dead'; game.respawn(); },
+    quitToTitle: () => { game.save(true); location.reload(); },
+  });
+  const overlayEl = document.getElementById('overlay')!;
+  game.onPauseRequest = () => menu.showPause();
+  game.onLockError = () => { if (game.state === 'paused') menu.showPause(`<p class="small">${tr('cooldown')}</p>`); };
+  rig.onLockError = () => game.onLockError();
+  overlayEl.addEventListener('click', () => {
+    if (game.state === 'dead') game.respawn();
     else if (game.state === 'ending') location.reload();
   });
   renderer.domElement.addEventListener('click', () => { if (game.state === 'play' && !rig.locked) rig.lock(); });
+  applySettings();
+  menu.showTitle();
 
   // ---------------------------------------------------------- screenshot / reference modes
   const shot = params.get('shot');
   if (shot !== null) {
-    title.style.display = 'none';
+    menu.hideTitle();
     hud.setVisible(true);
     game.state = 'play';
     level.steadyLights = true;
-    game.freezeShot(Math.max(0, Math.min(SHOTS.length - 1, parseInt(shot, 10) || 0)));
+    const cam = params.get('cam');
+    if (cam) { const [x, y, z, yaw, pitch] = cam.split(',').map(Number); SHOTS.push({ pos: [x, y, z], yaw, pitch: pitch || 0, label: 'CAM 02 / TEST' }); }
+    game.freezeShot(cam ? SHOTS.length - 1 : Math.max(0, Math.min(SHOTS.length - 1, parseInt(shot, 10) || 0)));
     if (params.has('flash')) game.flashOn = true;
     if (params.has('entity')) entity.spawnAt(parseFloat(params.get('ex') ?? '0'), parseFloat(params.get('ez') ?? '-12'));
   }
@@ -109,6 +154,7 @@ async function boot() {
       camera.rotation.set(-0.02, Math.sin(t * 0.13) * 0.12, 0, 'YXZ');
     }
     level.update(dt, t);
+    city.update(dt);
     audio.updateListener(camera, dt);
     hud.update(dt, audio.levels(), game.battery, renderer.domElement.height);
     renderer.toneMappingExposure = baseExposure.value * game.exposureGain;

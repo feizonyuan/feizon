@@ -6,6 +6,10 @@ import {
 import * as T from './proceduralTextures';
 import { mulberry32 } from './proceduralTextures';
 import { buildExpansion } from './expansion';
+import { buildDressing } from './dressing';
+import { buildContent } from './content';
+
+export type PickupKind = 'fuse' | 'battery' | 'keycard' | 'tape' | 'flash';
 
 export interface AABB { x0: number; x1: number; z0: number; z1: number; enabled?: boolean; tag?: string }
 
@@ -63,7 +67,7 @@ export class Level {
   mats: Record<string, THREE.Material> = {};
 
   // gameplay hooks
-  pickups: { obj: THREE.Object3D; kind: 'fuse' | 'battery' | 'keycard' }[] = [];
+  pickups: { obj: THREE.Object3D; kind: PickupKind }[] = [];
   fuseSlots: THREE.Mesh[] = [];
   gate!: THREE.Group;
   gateCollider!: AABB;
@@ -93,6 +97,13 @@ export class Level {
   floorMat!: THREE.MeshStandardNodeMaterial;
   floorRect = { X0: 0, Z0: 0, W: 1, D: 1 };
   fanBlade?: THREE.Object3D;
+  extraUpdates: ((dt: number, t: number) => void)[] = [];
+  storDoor!: THREE.Object3D;
+  storCollider!: AABB;
+  storLed!: THREE.MeshBasicMaterial;
+  keypadPos = new THREE.Vector3(29.05, 1.35, -38.55);
+  storOpen = 0;
+  storOpening = false;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -110,6 +121,8 @@ export class Level {
     this.buildEnd();
     this.buildSpawn();
     buildExpansion(this);
+    buildDressing(this);
+    buildContent(this);
     this.buildDebris();
     this.buildAmbient();
   }
@@ -195,10 +208,17 @@ export class Level {
     this.colliders.push({ x0: -3, x1: -1.95, z0: -36.3, z1: 0.8 });
     this.wallColliders.push({ x0: -3, x1: -1.95, z0: -36.3, z1: 0.8 });
     // ceiling (one plane covering everything)
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(46.6, 52), this.mats.ceiling);
-    const tex = this.tex.ceiling; tex.repeat.set(46.6 / 4, 52 / 4);
-    ceil.rotation.x = Math.PI / 2; ceil.position.set(20.7, 3.6, -25.2);
-    this.root.add(ceil);
+    // ceiling in two pieces: the roof terrace outside corridor B's windows stays open to the sky
+    this.tex.ceiling.repeat.set(1, 1);
+    for (const [x0, x1, z0, z1] of [[-2.6, 44, 0.8, -42.9], [-2.6, 16.4, -42.9, -51.2]]) {
+      const w = x1 - x0, d = z0 - z1;
+      const g = new THREE.PlaneGeometry(w, d);
+      const uvA = g.attributes.uv;
+      for (let i = 0; i < uvA.count; i++) uvA.setXY(i, uvA.getX(i) * w / 4, uvA.getY(i) * d / 4);
+      const ceil = new THREE.Mesh(g, this.mats.ceiling);
+      ceil.rotation.x = Math.PI / 2; ceil.position.set((x0 + x1) / 2, 3.6, (z0 + z1) / 2);
+      this.root.add(ceil);
+    }
   }
 
   buildFloor() {
@@ -263,7 +283,7 @@ export class Level {
       this.root.add(glass);
       // steel grid
       const span = zA - zB;
-      const cols = 6, rows = 5;
+      const cols = 4, rows = 3;
       for (let k = 0; k <= cols; k++) bar(-2.38, 2.1, zA - (span * k) / cols, 0.06, 2.3, k === 0 || k === cols ? 0.1 : 0.035);
       for (let r = 0; r <= rows; r++) bar(-2.38, 0.97 + (2.28 * r) / rows, (zA + zB) / 2, 0.06, r === 0 || r === rows ? 0.08 : 0.035, span);
       // LED strip under the sill (some dead, one flickering)
@@ -400,7 +420,7 @@ export class Level {
     return g;
   }
 
-  addPickup(kind: 'fuse' | 'battery' | 'keycard', obj: THREE.Object3D) {
+  addPickup(kind: PickupKind, obj: THREE.Object3D) {
     this.pickups.push({ obj, kind });
     return obj;
   }
@@ -754,6 +774,7 @@ export class Level {
 
   // ---------------------------------------------------------------- per-frame
   update(dt: number, t: number) {
+    for (const f of this.extraUpdates) f(dt, t);
     // power follows its target smoothly-ish (blackouts are abrupt)
     const k = this.powerTarget < this.power ? 1 : Math.min(1, dt * 3);
     this.power += (this.powerTarget - this.power) * k;

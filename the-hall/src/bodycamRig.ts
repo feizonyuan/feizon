@@ -18,6 +18,11 @@ export class BodycamRig {
   locked = false;
   enabled = true;
   sensitivity = 0.0022;
+  invertY = false;
+  stamina = 1;
+  exhausted = false;
+  moveLocked = false;
+  onExhausted: () => void = () => {};
   speed = 0;
   sprinting = false;
   onStep: (intensity: number) => void = () => {};
@@ -37,7 +42,7 @@ export class BodycamRig {
     document.addEventListener('mousemove', (e) => {
       if (!this.locked || !this.enabled) return;
       this.targetYaw -= e.movementX * this.sensitivity;
-      this.targetPitch -= e.movementY * this.sensitivity;
+      this.targetPitch -= e.movementY * this.sensitivity * (this.invertY ? -1 : 1);
       this.targetPitch = Math.max(-1.35, Math.min(1.35, this.targetPitch));
     });
     window.addEventListener('keydown', (e) => this.keys.add(e.code));
@@ -57,7 +62,7 @@ export class BodycamRig {
   }
 
   reset(x: number, z: number, yaw: number) {
-    this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.ground = groundY(x, z);
+    this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.ground = groundY(x, z); this.stamina = 1; this.exhausted = false;
     this.yaw = this.targetYaw = yaw; this.pitch = this.targetPitch = -0.02;
   }
 
@@ -72,14 +77,22 @@ export class BodycamRig {
     this.pitch += (this.targetPitch - this.pitch) * lk;
 
     let ix = 0, iz = 0;
-    if (this.enabled) {
+    if (this.enabled && !this.moveLocked) {
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iz -= 1;
       if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iz += 1;
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1;
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
     }
-    this.sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const maxSpeed = this.sprinting ? 3.2 : 2.0;
+    const wantSprint = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) && (ix !== 0 || iz !== 0);
+    this.sprinting = wantSprint && !this.exhausted && this.stamina > 0;
+    if (this.sprinting) {
+      this.stamina = Math.max(0, this.stamina - dt / 5.5);
+      if (this.stamina <= 0) { this.exhausted = true; this.onExhausted(); }
+    } else {
+      this.stamina = Math.min(1, this.stamina + dt / (this.exhausted ? 7 : 4.5));
+      if (this.exhausted && this.stamina > 0.4) this.exhausted = false;
+    }
+    const maxSpeed = this.sprinting ? 3.4 : this.exhausted ? 1.5 : 2.0;
     const len = Math.hypot(ix, iz) || 1;
     ix /= len; iz /= len;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);

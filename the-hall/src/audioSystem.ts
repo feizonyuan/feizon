@@ -18,6 +18,7 @@ export class AudioSystem {
   rainGain!: GainNode;
   private hbTimer = 0;
   presence = 0; // 0..1 entity proximity
+  volume = 0.9;
   rainLevel = 0.06;
   private positional: { panner: PannerNode; gain: GainNode }[] = [];
 
@@ -25,7 +26,7 @@ export class AudioSystem {
     if (this.started) return;
     this.started = true;
     const ctx = (this.ctx = new AudioContext());
-    this.master = ctx.createGain(); this.master.gain.value = 0.9;
+    this.master = ctx.createGain(); this.master.gain.value = this.volume;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4;
     this.master.connect(comp);
@@ -284,5 +285,51 @@ export class AudioSystem {
     let a = 0, b = 0;
     for (let i = 0; i < 1024; i++) { a += this.bufL[i] * this.bufL[i]; b += this.bufR[i] * this.bufR[i]; }
     return [Math.sqrt(a / 1024), Math.sqrt(b / 1024)];
+  }
+
+  setVolume(v: number) {
+    this.volume = v * 1.05;
+    if (this.started) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.05);
+  }
+
+  /** Bodycam strobe: capacitor whine, then a hard pop. */
+  strobe() {
+    if (!this.started) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(7200, t + 0.22);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.3);
+    const n = ctx.createBufferSource(); n.buffer = this.noiseBuf;
+    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, t + 0.22); ng.gain.exponentialRampToValueAtTime(0.7, t + 0.23); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3500;
+    n.connect(lp).connect(ng); ng.connect(this.master); ng.connect(this.reverbSend); n.start(t, 0, 0.6);
+  }
+
+  /** Band-limited radio hiss with squelch clicks, for dispatch chatter and tapes. */
+  radio(secs: number, vol = 0.06, tape = false) {
+    if (!this.started) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const n = ctx.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = tape ? 1200 : 1900; bp.Q.value = tape ? 0.5 : 1.2;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.05);
+    g.gain.setValueAtTime(vol, t + secs); g.gain.linearRampToValueAtTime(0, t + secs + 0.15);
+    // garbled "voice": formant-ish modulated tones under the hiss
+    const v = ctx.createOscillator(); v.type = 'sawtooth'; v.frequency.value = tape ? 118 : 150;
+    const vf = ctx.createBiquadFilter(); vf.type = 'bandpass'; vf.frequency.value = 800; vf.Q.value = 3;
+    const vg = ctx.createGain(); vg.gain.value = 0;
+    for (let k = 0; k < secs * 6; k++) {
+      const tt = t + 0.2 + k / 6;
+      if (tt > t + secs) break;
+      const on = Math.random() < 0.7 ? 0.02 + Math.random() * 0.025 : 0;
+      vg.gain.setTargetAtTime(on, tt, 0.03);
+      vf.frequency.setTargetAtTime(500 + Math.random() * 1400, tt, 0.04);
+      v.frequency.setTargetAtTime((tape ? 105 : 140) + Math.random() * 40, tt, 0.05);
+    }
+    vg.gain.setTargetAtTime(0, t + secs, 0.05);
+    v.connect(vf).connect(vg).connect(this.master);
+    n.connect(bp).connect(g).connect(this.master);
+    n.start(t); n.stop(t + secs + 0.3); v.start(t); v.stop(t + secs + 0.3);
+    this.click(1.6); setTimeout(() => this.click(1.3), secs * 1000);
   }
 }

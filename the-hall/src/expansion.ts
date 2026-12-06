@@ -43,7 +43,7 @@ export function buildExpansion(L: Level) {
   // south wall (door hole: lockers 10..12)
   L.wall(c2, 2.2, 10, -42.5, -42.9);
   L.wall(L.mats.brick, 12, 18, -42.5, -42.9);
-  L.wall(c2, 18, STAIR_X0, -42.5, -42.9);
+  L.wall(c2, 33.6, STAIR_X0, -42.5, -42.9); // 18..33.6 is the window band (dressing.ts)
   L.box(c2, 10, 12, 2.4, 3.6, -42.5, -42.9);
   // door frames
   for (const [x0, x1, zw] of [[16, 18, -38.3], [26.5, 28.5, -38.3], [10, 12, -42.7]] as const) {
