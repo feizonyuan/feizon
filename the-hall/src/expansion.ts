@@ -7,13 +7,13 @@ import { BASEMENT_Y, STAIR_X0, STAIR_X1 } from './nav';
 
 const PI = Math.PI;
 
-function sign(L: Level, lines: string[], w: number, h: number, x: number, y: number, z: number, rotY: number, bg?: string, fg?: string) {
+export function sign(L: Level, lines: string[], w: number, h: number, x: number, y: number, z: number, rotY: number, bg?: string, fg?: string) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: T.signTex(lines, bg, fg), roughness: 0.8 }));
   m.position.set(x, y, z); m.rotation.y = rotY; L.root.add(m);
   return m;
 }
 
-function fixture(L: Level, x: number, y: number, z: number, color: string, intensity: number, mode: 'steady' | 'flicker' | 'buzz' | 'fire', alongX = true, dead = false) {
+export function fixture(L: Level, x: number, y: number, z: number, color: string, intensity: number, mode: 'steady' | 'flicker' | 'buzz' | 'fire', alongX = true, dead = false) {
   const mat = new THREE.MeshBasicMaterial({ color: dead ? new THREE.Color(0.02, 0.02, 0.02) : new THREE.Color(color).multiplyScalar(4) });
   const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.2, 8), mat);
   tube.rotation.z = alongX ? PI / 2 : 0; tube.rotation.x = alongX ? 0 : PI / 2;
@@ -91,7 +91,7 @@ export function buildExpansion(L: Level) {
     geo.translate(0, 0.925, 0);
     const places: [number, number, number, number][] = []; // x, z, rotY, tilt
     for (let i = 0; i < 12; i++) {
-      if (i !== 4) places.push([9.0 + i * 0.49, -46.0 + 0.25, 0, 0]); // #17 is built separately (puzzles.ts)
+      if (i !== 4 && i !== 10) places.push([9.0 + i * 0.49, -46.0 + 0.25, 0, 0]); // #17 (puzzles.ts) and #23 (footage.ts) open, built separately
       places.push([9.0 + i * 0.49, -47.0 - 0.25 + 0.5, PI, 0]);
     }
     for (let i = 0; i < 15; i++) places.push([8.4 + i * 0.49, -50.25, 0, 0]);
@@ -114,7 +114,7 @@ export function buildExpansion(L: Level) {
   // bench
   L.box(L.mats.wood, 9.4, 13.2, 0.42, 0.47, -43.95, -44.35, { collide: true });
   for (const x of [9.6, 13.0]) L.box(dm, x - 0.04, x + 0.04, 0, 0.42, -44.1, -44.2);
-  L.addPickup('battery', L.makeBattery(9.8, 0.47, -44.15));
+  L.addPickup('battery', L.makeBattery(9.8, 0.47, -44.15), 'battery.locker');
   L.notes.push({ mesh: L.makeNote(11.2, 0.475, -44.15, 0.2), lines: [
     'SHIFT CHANGE — 11/20', '', 'Tanaka never handed the', 'Security keycard back.', 'It is probably in his locker.', '',
     'He padlocked it. Combination', 'lock, of course. He writes', 'everything in that UV marker', 'from the storage room.', '', 'Nobody has seen Tanaka.' ] });
@@ -122,7 +122,9 @@ export function buildExpansion(L: Level) {
 
   // ================================================================ security office (keycard door)
   L.wall(c2, 13.6, 14, -32, -38.1);
-  L.wall(c2, 20, 20.4, -32, -38.1);
+  L.wall(c2, 20, 20.4, -32, -36.6); // east wall: fire door hole -36.6..-37.8 (upper.ts)
+  L.wall(c2, 20, 20.4, -37.8, -38.1);
+  L.box(c2, 20, 20.4, 2.2, 3.6, -36.6, -37.8);
   L.wall(c2, 13.6, 20.4, -31.6, -32);
   {
     const doorMat = new THREE.MeshStandardMaterial({ map: L.tex.darkMetal, color: 0x8a9096, roughness: 0.35, metalness: 0.85 });
@@ -153,17 +155,17 @@ export function buildExpansion(L: Level) {
   L.box(dm, 16.6, 17.1, 0.44, 0.48, -33.6, -34.1); // chair
   L.box(dm, 16.6, 17.1, 0.48, 0.95, -34.06, -34.1);
   L.box(dm, 19.4, 19.95, 0, 2.1, -34.5, -36.5, { collide: true }); // filing cabinets
-  L.addPickup('fuse', L.makeFuse(15.0, 0.79, -32.6));
+  L.addPickup('fuse', L.makeFuse(15.0, 0.79, -32.6), 'fuse.security');
   L.notes.push({ mesh: L.makeNote(18.6, 0.785, -32.5, -0.2), clue: 'restart', lines: [
-    'BREAKER — RESTART PROCEDURE', '', 'After replacing fuses, reset', 'the three levers A / B / C', 'in the correct order.', '',
-    'Wrong order trips the board.', '', 'The order is marked above', 'the panel in maintenance', 'ink. (UV lamp — storage)' ] });
+    'BREAKER — RESTART PROCEDURE', '', '1. Main will not hold until', '   pump 07 has pressure.', '   (Pump lever first.)', '',
+    '2. Branch circuits close', '   only onto a LIVE main.', '', 'Levers are labelled.', 'Wrong order trips the', 'board — wait for reset.' ] });
   {
     const l = new THREE.PointLight('#b8c8ff', 18, 11, 2); l.position.set(17, 2.8, -34.2);
     L.addLight(l, 'buzz');
   }
 
   // ================================================================ storage
-  L.wall(c2, 23.6, 24, -32, -38.1);
+  L.wall(c2, 23.6, 24, -32, -38.1).userData.anyZone = true; // also the fire stair's east side: drawn from both
   L.wall(c2, 31, 31.4, -32, -38.1);
   L.wall(L.mats.brickOnly, 23.6, 31.4, -31.6, -32);
   {
@@ -183,7 +185,7 @@ export function buildExpansion(L: Level) {
     L.box(dm, 26.2, 28.8, 0, 2.2, -32.05, -32.6, { collide: true });
     for (let s = 0; s < 4; s++) L.box(L.mats.black, 26.22, 28.78, 0.3 + s * 0.6, 0.33 + s * 0.6, -32.06, -32.58);
   }
-  L.addPickup('battery', L.makeBattery(27.0, 0.93, -32.35));
+  L.addPickup('battery', L.makeBattery(27.0, 0.93, -32.35), 'battery.storage');
   L.notes.push({ mesh: L.makeNote(28.0, 0.335, -32.32, 0.1), lines: [
     'If you are reading this,', 'the lift still works.', '', 'I took the lamp everywhere.', 'Shine it on the walls.', 'I left you directions.', '',
     'Don\'t take lift B.', '— K.T.' ] });
@@ -195,6 +197,7 @@ export function buildExpansion(L: Level) {
     const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf8a').multiplyScalar(6) });
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), bulbMat); bulb.position.y = -1.13; pivot.add(bulb);
     const l = new THREE.PointLight('#ffcf8a', 10, 10, 2);
+    l.userData.zone = 'STOR'; // positioned by the swing each frame, so its build-time position is meaningless
     L.addLight(l, 'steady', bulbMat);
     L.swing = { pivot, light: l, bulb };
   }

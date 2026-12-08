@@ -1,21 +1,37 @@
-// Game rules: objectives, pickups, doors, keypads/padlock/levers, valve puzzle, UV lamp and hidden ink,
-// clue journal, tapes, ambient blackouts, save/load, ending, demo tour.
+// Game state and the main update loop: input, zone mood, flashlight/UV, ambient blackouts, play/pause.
+// The rest lives in modules that take the Game as their first argument:
+//   actions (pickups, doors, valves, breaker, power)   interactions (what E does)   pads (code entry)
+//   journal (objective, TAB log, dispatcher hints)     threat (lift B, exit door)   playback (R)
+//   saveGame (save/load)   endings (endings, record %)   tour (auto patrol, reference shots)
+import { buildFootage, FOOTAGE_FEED } from './footage';
 import * as THREE from 'three/webgpu';
 import { Level, worldUniforms, type AABB, type PickupKind } from './corridorBuilder';
-import { BodycamRig, EYE } from './bodycamRig';
+import { BodycamRig } from './bodycamRig';
 import { AudioSystem } from './audioSystem';
 import { Hud } from './hud';
 import { postUniforms } from './postProcessing';
-import { zoneOf, groundY, setPortal, BASEMENT_Y } from './nav';
-import { tr, noteLines, TAPES, DISPATCH, pick, type Key } from './i18n';
-import { settings, DIFF, writeSave, clearSave, readBest, writeBest, type SaveData } from './settings';
-import { STORAGE_CODE } from './content';
-import { SAFE_CODE, LOCKER_CODE, BREAKER_CODE, PRESSURE_TARGET, PRESSURE_MAX, CLUE_ORDER, uvU, type ClueId } from './puzzles';
-import { fmtTime } from './menu';
+import { zoneOf, L0_TOP } from './nav';
+import { tr, TOTALS } from './i18n';
+import { settings, DIFF, type SaveData } from './settings';
+import { uvU, type ClueId } from './puzzles';
+import { Scheduler } from './scheduler';
+import { rng, fx } from './rng';
+import { Director } from './director';
+import { Recorder } from './replay';
+import * as pads from './pads';
+import * as actions from './actions';
+import * as interactions from './interactions';
+import * as journal from './journal';
+import * as threat from './threat';
+import * as playback from './playback';
+import * as saveGame from './saveGame';
+import * as endings from './endings';
+import * as tour from './tour';
 
-type State = 'title' | 'play' | 'paused' | 'ending' | 'tour';
 
-interface Interactable {
+type State = 'title' | 'play' | 'paused' | 'ending' | 'tour' | 'replay';
+
+export interface Interactable {
   pos: THREE.Vector3;
   obj?: THREE.Object3D; // dynamic position source
   radius: number;
@@ -24,43 +40,27 @@ interface Interactable {
 }
 
 /** A code entry UI bound to something in the world. */
-interface Pad {
+export interface Pad {
   len: number;
   letters: boolean;
   title: string;
   pos: THREE.Vector3;
   code: string;
   ok: () => void;
-  fail: () => void;
+  fail: (typed: string) => void;
+  /** Seconds the pad refuses input after a wrong entry. */
+  lockSecs?: number;
+  /** A judgement, not a lock: a wrong answer is accepted quietly (no mistake, no buzz). */
+  judgment?: boolean;
+  hint?: string;
   onKey?: (ch: string, typed: string) => void;
 }
 
-export const SHOTS: { pos: [number, number, number]; yaw: number; pitch: number; label: string }[] = [
-  { pos: [0, EYE, -1.5], yaw: 0, pitch: -0.02, label: 'CAM 02 / CORRIDOR A' },
-  { pos: [1.0, EYE, -7.2], yaw: -Math.PI / 2, pitch: 0.04, label: 'CAM 02 / ROOM 1' },
-  { pos: [-0.9, EYE, -11.0], yaw: -0.72, pitch: 0.06, label: 'CAM 02 / SECTION B' },
-  { pos: [-1.1, EYE, -13.6], yaw: 1.2, pitch: 0.1, label: 'CAM 02 / WINDOW BAY 4' },
-  { pos: [-0.85, EYE, -18.5], yaw: -Math.PI / 2, pitch: -0.06, label: 'CAM 02 / VENDING' },
-  { pos: [0.2, EYE, -20.6], yaw: -1.12, pitch: 0.05, label: 'CAM 02 / PUMP ROOM 07' },
-  { pos: [0.6, EYE, -40.5], yaw: -Math.PI / 2, pitch: 0.0, label: 'CAM 02 / CORRIDOR B' },
-  { pos: [11, EYE, -43.3], yaw: -0.25, pitch: -0.08, label: 'CAM 02 / LOCKER ROOM' },
-  { pos: [17, EYE, -37.2], yaw: Math.PI, pitch: -0.08, label: 'CAM 02 / SECURITY' },
-  { pos: [45.2, BASEMENT_Y + EYE, -40.5], yaw: -Math.PI / 2 + 0.35, pitch: 0.08, label: 'CAM 02 / BOILER ROOM B2' },
-  { pos: [-1.6, EYE, -17.5], yaw: Math.PI / 2, pitch: 0.18, label: 'CAM 02 / WINDOW BAY 5' },
-  { pos: [23.85, EYE, -40.4], yaw: 0.0, pitch: 0.06, label: 'CAM 02 / CORRIDOR B — SOUTH' },
-  // puzzle close-ups (screenshots / tour)
-  { pos: [5.6, EYE, -8.9], yaw: 0.12, pitch: -0.22, label: 'CAM 02 / ROOM 1 — SAFE' },
-  { pos: [5.0, EYE, -7.4], yaw: Math.PI, pitch: 0.3, label: 'CAM 02 / ROOM 1 — CLOCK' },
-  { pos: [6.95, EYE, -24.5], yaw: -Math.PI / 2, pitch: 0.05, label: 'CAM 02 / PUMP 07 — VALVES' },
-  { pos: [3.6, EYE, -25.9], yaw: -1.04, pitch: -0.62, label: 'CAM 02 / PUMP 07 — SUMP' },
-  { pos: [11.0, EYE, -43.7], yaw: 0, pitch: -0.12, label: 'CAM 02 / LOCKER 17' },
-  { pos: [0.3, EYE, -15.6], yaw: -Math.PI / 2, pitch: 0.22, label: 'CAM 02 / BREAKER' },
-  { pos: [11.0, EYE, -48.5], yaw: Math.PI / 2, pitch: 0.0, label: 'CAM 02 / LOCKER ROOM — AISLE' },
-];
+export { SHOTS } from './tour';
 
 // bodycam auto-gain: darker zones get more sensor gain (and visibly more noise)
-const GAIN: Record<string, number> = { A: 1, R1: 1.05, R2: 1.1, J: 1.35, B: 1.35, LOCK: 1.4, SEC: 1.3, STOR: 1.4, STAIR: 1.5, BOIL: 1.45 };
-const FOG: Record<string, number> = { A: 0.03, R1: 0.032, R2: 0.034, J: 0.04, B: 0.036, LOCK: 0.046, SEC: 0.03, STOR: 0.04, STAIR: 0.045, BOIL: 0.052 };
+const GAIN: Record<string, number> = { RST: 1.4, ROOF: 1.15, DISP: 1.2, FIRE: 1.45, L1H: 1.25, L1C: 1.35, A: 1, R1: 1.05, R2: 1.1, J: 1.35, B: 1.35, LOCK: 1.4, SEC: 1.3, STOR: 1.4, STAIR: 1.5, BOIL: 1.45 };
+const FOG: Record<string, number> = { RST: 0.04, ROOF: 0.022, DISP: 0.028, FIRE: 0.045, L1H: 0.03, L1C: 0.036, A: 0.03, R1: 0.032, R2: 0.034, J: 0.04, B: 0.036, LOCK: 0.046, SEC: 0.03, STOR: 0.04, STAIR: 0.045, BOIL: 0.052 };
 
 export class Game {
   state: State = 'title';
@@ -78,34 +78,40 @@ export class Game {
   tapes = new Set<number>();
   clues = new Set<ClueId>();
   mistakes = 0;
-  checkpoint = { x: 0, z: -1.5, yaw: 0 };
+  /** Open-ended flags for story beats and new puzzles (saved as-is). */
+  flags: Record<string, number | boolean | string> = {};
+  checkpoint: { x: number; z: number; yaw: number; y?: number } = { x: 0, z: -1.5, yaw: 0 };
   lockGrace = 0;
   exposureGain = 1;
   playTime = 0;
   diff: (typeof DIFF)[keyof typeof DIFF] = DIFF[settings.difficulty];
   diffKey: keyof typeof DIFF = settings.difficulty;
   objectiveText = '';
+  /** Delayed effects on the game clock (frozen while paused). */
+  sched = new Scheduler();
   onPauseRequest: () => void = () => {};
   overlay: HTMLElement;
-  private initialPickups = 0;
-  private flashDir = new THREE.Vector3(0, 0, -1);
-  private interactables: Interactable[] = [];
-  private current: Interactable | null = null;
-  private blackoutTimer = 45;
-  private blackoutLeft = 0;
-  private endingT = 0;
-  private tourIdx = 0;
-  private tourT = 0;
-  private tourFrom: { pos: THREE.Vector3; yaw: number; pitch: number } | null = null;
-  private rolling: { obj: THREE.Object3D; vel: THREE.Vector3; t: number }[] = [];
-  private wetData: ImageData | null = null;
-  private frozenShot = -1;
-  private lastZone = 'A';
-  private pad: Pad | null = null;
-  private padCode: string | null = null;
-  private valveBusy = false;
-  private saveCd = 0;
-  private autosave = 30;
+  initialPickups = 0;
+  flashDir = new THREE.Vector3(0, 0, -1);
+  interactables: Interactable[] = [];
+  current: Interactable | null = null;
+  blackoutTimer = 45;
+  blackoutLeft = 0;
+  endingT = 0;
+  tourIdx = 0;
+  tourT = 0;
+  tourFrom: { pos: THREE.Vector3; yaw: number; pitch: number } | null = null;
+  rolling: { obj: THREE.Object3D; vel: THREE.Vector3; t: number }[] = [];
+  wetData: ImageData | null = null;
+  frozenShot = -1;
+  lastZone = 'A';
+  pad: Pad | null = null;
+  padCode: string | null = null;
+  padLockUntil = 0;
+  boardLockUntil = 0;
+  valveBusy = false;
+  saveCd = 0;
+  autosave = 30;
 
   constructor(
     public level: Level,
@@ -121,6 +127,10 @@ export class Game {
     scene.add(fl, fl.target);
     this.flashlight = fl;
     this.initialPickups = level.pickups.length;
+    TOTALS.F = this.totalFuses; TOTALS.T = this.totalTapes;
+    // tape 6 only turns up in B2 once the building has full power (second visit)
+    const t6 = level.pickups.find((p) => p.id === 'tape.6');
+    if (t6) { t6.obj.visible = false; t6.obj.userData.gate = () => this.powerRestored; }
     this.buildInteractables();
     this.rig.onStep = (i) => this.audio.footstep(i, this.isWet(this.rig.pos.x, this.rig.pos.z));
     const img = level.tex.floorMacro.image as HTMLCanvasElement;
@@ -128,10 +138,22 @@ export class Game {
 
     window.addEventListener('keydown', (e) => this.onKey(e));
     window.addEventListener('keyup', (e) => { if (e.code === 'Tab') this.hud.showLog(null); });
+    this.director = new Director(this);
     this.updateObjective();
   }
 
+  director: Director;
+  /** P5 security footage (built with the interactables). */
+  footage?: ReturnType<typeof buildFootage>;
+  /** Rolling bodycam record for playback (R). */
+  rec = new Recorder(90);
+  replay: { t: number; last: number; from: { x: number; z: number; yaw: number; pitch: number }; flash: boolean; uv: boolean } | null = null;
+
   get pz() { return this.level.pz; }
+  /** Zone the player is standing in (height-aware). */
+  zoneHere() { return zoneOf(this.rig.pos.x, this.rig.pos.z, this.rig.ground + 1); }
+  get totalFuses() { return this.level.fuseSlots.length; }
+  get totalTapes() { return this.level.pickups.filter((p) => p.kind === 'tape').length; }
 
   isWet(x: number, z: number) {
     if (x >= 44) return true; // basement floor is soaked
@@ -148,347 +170,65 @@ export class Game {
   addClue(id: ClueId | undefined | null, quiet = false) {
     if (!id || this.clues.has(id)) return;
     this.clues.add(id);
-    if (!quiet) setTimeout(() => { if (this.state === 'play') this.hud.message(tr('clueAdded'), 2.2); }, 2600);
+    if (!quiet) this.sched.after(2.6, () => { if (this.state === 'play') this.hud.message(tr('clueAdded'), 2.2); });
     this.updateObjective();
     this.save();
   }
 
   // ------------------------------------------------------------------ interactions
-  private centerOf(o: THREE.Object3D) {
-    return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
-  }
+  centerOf(o: THREE.Object3D) { return interactions.centerOf(this, o); }
 
-  private addPickupInteractable(obj: THREE.Object3D, kind: PickupKind) {
-    const key = { fuse: 'pickFuse', battery: 'pickBattery', keycard: 'pickKeycard', tape: 'pickTape', uv: 'pickUV' } as const;
-    const gate = obj.userData.gate as (() => boolean) | undefined;
-    this.interactables.push({
-      pos: this.centerOf(obj), obj, radius: (obj.userData.reach as number) ?? 1.6,
-      label: () => (obj.visible && (!gate || gate()) ? tr(key[kind]) : null),
-      action: () => this.take(obj, kind),
-    });
-  }
+  addPickupInteractable(obj: THREE.Object3D, kind: PickupKind) { return interactions.addPickupInteractable(this, obj, kind); }
 
-  buildInteractables() {
-    const L = this.level, P = this.pz;
-    L.pickups.forEach((p) => this.addPickupInteractable(p.obj, p.kind));
-    L.notes.forEach((n) => {
-      this.interactables.push({
-        pos: n.mesh.position, radius: 1.5, label: () => tr('readNote'),
-        action: () => { this.hud.showNote(noteLines(n.lines), tr('noteClose')); this.audio.click(0.6); this.addClue(n.clue); },
-      });
-    });
-    for (const e of P.examines) {
-      this.interactables.push({ pos: e.pos, radius: e.radius, label: () => tr(e.label), action: () => { this.hud.message(tr(e.msg), 4.5); this.audio.click(0.5); this.addClue(e.clue); } });
-    }
-    this.interactables.push({ pos: L.vendingPos, radius: 2.2, label: () => tr('vending'), action: () => this.useVending() });
-    this.interactables.push({
-      pos: L.breakerPos, radius: 1.8,
-      label: () => {
-        if (this.powerRestored) return tr('breakerOnline');
-        if (this.fusesInstalled >= 3) return this.padCode !== null ? null : tr('breakerLevers');
-        if (this.fusesHeld > 0) return tr('insertFuse', this.fusesInstalled);
-        return tr('breakerMissing', 3 - this.fusesInstalled);
-      },
-      action: () => (this.fusesInstalled >= 3 ? this.openLevers() : this.insertFuse()),
-    });
-    this.interactables.push({
-      pos: L.secReaderPos, radius: 1.8,
-      label: () => (L.secOpening ? null : this.hasKeycard ? tr('swipe') : tr('secDenied')),
-      action: () => this.swipeCard(),
-    });
-    this.interactables.push({
-      pos: L.keypadPos, radius: 1.8,
-      label: () => (L.storOpening ? null : tr('keypad')),
-      action: () => this.openPad({
-        len: 4, letters: false, title: tr('kpStor'), pos: L.keypadPos, code: STORAGE_CODE,
-        ok: () => { L.storLed.color.setRGB(0.1, 3, 0.3); L.storOpening = true; setPortal('STOR', true); this.hud.message(tr('storOpen'), 2.5); },
-        fail: () => {},
-      }),
-    });
-    this.interactables.push({
-      pos: P.safePos, radius: 1.7,
-      label: () => (P.safeOpen ? null : tr('safePad')),
-      action: () => this.openPad({
-        len: 4, letters: false, title: tr('kpSafe'), pos: P.safePos, code: SAFE_CODE,
-        ok: () => { P.safeOpen = true; P.safeLed.color.setRGB(0.1, 3, 0.3); this.audio.bolt(); this.hud.message(tr('safeOpen'), 2.5); },
-        fail: () => {},
-      }),
-    });
-    this.interactables.push({
-      pos: P.padlockPos, radius: 1.6,
-      label: () => (P.lockerOpen ? null : tr('padlock')),
-      action: () => this.openPad({
-        len: 3, letters: false, title: tr('kpLock'), pos: P.padlockPos, code: LOCKER_CODE,
-        ok: () => { P.lockerOpen = true; this.audio.bolt(); setTimeout(() => this.audio.gateCreak(), 250); this.hud.message(tr('lockerOpen'), 2.5); },
-        fail: () => {},
-      }),
-    });
-    const names: Key[] = ['red', 'yellow', 'blue'];
-    P.valvePos.forEach((pos, i) => {
-      this.interactables.push({
-        pos, radius: 1.5,
-        label: () => (P.sumpDrained ? tr('valveDone') : tr('valve', tr(names[i]), P.pressure())),
-        action: () => this.turnValve(i),
-      });
-    });
-    this.interactables.push({
-      pos: L.liftPos, radius: 2.0,
-      label: () => (this.powerRestored ? null : tr('liftNoPower')),
-      action: () => { this.audio.click(0.4); this.rig.shake = 0.2; },
-    });
-  }
+  buildInteractables() { return interactions.buildInteractables(this); }
 
-  take(obj: THREE.Object3D, kind: PickupKind) {
-    if (!obj.visible) return;
-    const gate = obj.userData.gate as (() => boolean) | undefined;
-    if (gate && !gate()) return;
-    obj.visible = false;
-    this.audio.pickup();
-    if (kind === 'battery') {
-      this.battery = Math.min(100, this.battery + 40);
-      this.hud.message(tr('gotBattery'));
-    } else if (kind === 'uv') {
-      this.hasUV = true;
-      this.hud.message(tr('gotUV'), 5);
-    } else if (kind === 'tape') {
-      const i = obj.userData.tape as number;
-      this.tapes.add(i);
-      this.playTape(i);
-    } else if (kind === 'keycard') {
-      this.hasKeycard = true;
-      this.hud.message(tr('gotKeycard'));
-    } else {
-      this.fusesHeld++; this.fusesFound++;
-      this.hud.message(tr('gotFuse', this.fusesFound));
-    }
-    this.updateObjective();
-    this.save(true);
-  }
+  take(obj: THREE.Object3D, kind: PickupKind) { return actions.take(this, obj, kind); }
 
-  private playTape(i: number) {
-    const tape = TAPES[i];
-    this.hud.message(tr('gotTape', this.tapes.size), 3);
-    const lines = [{ text: pick(tape.title), secs: 2.2 }, ...tape.lines.map((l) => ({ text: pick(l), secs: l[0] }))];
-    this.hud.subtitles(lines);
-    this.audio.radio(lines.reduce((a, l) => a + l.secs, 0), 0.05, true);
-  }
+  playTape(i: number) { return actions.playTape(this, i); }
 
-  playDispatch() {
-    const lines = DISPATCH.map((l) => ({ text: pick(l), secs: l[0] }));
-    setTimeout(() => {
-      if (this.state !== 'play') return;
-      this.hud.subtitles(lines);
-      this.audio.radio(lines.reduce((a, l) => a + l.secs, 0), 0.06);
-    }, 2500);
-  }
+  playDispatch() { return actions.playDispatch(this); }
 
-  swipeCard() {
-    const L = this.level;
-    if (L.secOpening) return;
-    if (!this.hasKeycard) { this.audio.click(0.35); setTimeout(() => this.audio.click(0.35), 120); return; }
-    this.audio.click(1.4); this.audio.pickup();
-    L.secLed.color.setRGB(0.1, 3, 0.3);
-    L.secOpening = true;
-    setPortal('SEC', true);
-    this.hud.message(tr('granted'), 2);
-    this.updateObjective();
-    this.save(true);
-  }
+  swipeCard() { return actions.swipeCard(this); }
 
   // ------------------------------------------------------------------ pump valves
-  private turnValve(i: number) {
-    const P = this.pz;
-    if (P.sumpDrained || this.valveBusy) { this.audio.click(0.4); return; }
-    P.valves[i] = (P.valves[i] + 1) % 4;
-    this.audio.valve();
-    this.rig.shake = Math.max(this.rig.shake, 0.06);
-    const p = P.pressure();
-    if (p > PRESSURE_MAX) {
-      this.valveBusy = true;
-      setTimeout(() => {
-        this.audio.hiss(); this.hud.flash(); this.rig.shake = 0.5; P.kickNeedle();
-        P.valves = [0, 0, 0]; this.mistakes++;
-        this.hud.message(tr('relief'), 3);
-        this.valveBusy = false;
-        this.save(true);
-      }, 750);
-    } else if (p === PRESSURE_TARGET) {
-      this.valveBusy = true;
-      setTimeout(() => {
-        P.sumpDrained = true;
-        this.audio.drain();
-        this.hud.message(tr('drained'), 3.5);
-        this.valveBusy = false;
-        this.updateObjective();
-        this.save(true);
-      }, 1100);
-    }
-    this.save();
-  }
+  turnValve(i: number) { return actions.turnValve(this, i); }
 
   // ------------------------------------------------------------------ keypads, padlock, levers
-  private openPad(p: Pad) {
-    this.pad = p;
-    this.padCode = '';
-    this.rig.moveLocked = true;
-    this.renderPad();
-    this.audio.click(0.8);
-  }
-  private renderPad(state: '' | 'ok' | 'bad' = '', hint?: string) {
-    const p = this.pad!;
-    this.hud.showKeypad(this.padCode ?? '', hint ?? (p.letters ? tr('leverHint') : tr('keypadHint', p.len)), state, p.len, p.title);
-  }
-  private closePad() {
-    this.pad = null; this.padCode = null;
-    this.rig.moveLocked = false;
-    this.hud.showKeypad(null);
-  }
-  private padKey(e: KeyboardEvent) {
-    if (this.padCode === null || !this.pad) return false;
-    const p = this.pad;
-    let ch: string | null = null;
-    if (p.letters) { if (e.code === 'KeyA' || e.code === 'KeyB' || e.code === 'KeyC') ch = e.code.slice(3); }
-    else ch = e.code.startsWith('Digit') ? e.code.slice(5) : e.code.startsWith('Numpad') && /^\d$/.test(e.code.slice(6)) ? e.code.slice(6) : null;
-    if (ch !== null) {
-      if (this.padCode.length < p.len && this.padCode !== 'done') {
-        this.padCode += ch; this.audio.click(1.1 + (ch.charCodeAt(0) % 10) * 0.04);
-        p.onKey?.(ch, this.padCode);
-        this.renderPad();
-        if (this.padCode.length === p.len) setTimeout(() => this.submitPad(), 280);
-      }
-    } else if (e.code === 'Backspace' && !p.letters) {
-      this.padCode = this.padCode.slice(0, -1); this.audio.click(0.7);
-      this.renderPad();
-    } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-      this.submitPad();
-    } else if (e.code === 'KeyE' || e.code === 'Escape') {
-      if (p.letters) this.resetLevers();
-      this.closePad();
-    } else return false;
-    return true;
-  }
-  private submitPad() {
-    const p = this.pad;
-    if (!p || this.padCode === null || this.padCode.length < p.len || this.padCode === 'done') return;
-    if (this.padCode === p.code) {
-      this.renderPad('ok', '✓');
-      this.audio.pickup(); this.audio.click(1.5);
-      this.padCode = 'done';
-      p.ok();
-      setTimeout(() => { if (this.pad === p) this.closePad(); }, 700);
-      this.updateObjective();
-      this.save(true);
-    } else {
-      this.renderPad('bad', tr('wrongCode'));
-      this.audio.click(0.35); setTimeout(() => this.audio.click(0.3), 120);
-      this.mistakes++;
-      p.fail();
-      this.padCode = '';
-      setTimeout(() => { if (this.pad === p && this.padCode === '') this.renderPad(); }, 800);
-    }
-  }
+  openPad(p: Pad) { return pads.openPad(this, p); }
+  renderPad(state: '' | 'ok' | 'bad' = '', hint?: string) { return pads.renderPad(this, state, hint); }
+  closePad() { return pads.closePad(this); }
+  padKey(e: KeyboardEvent) { return pads.padKey(this, e); }
+  submitPad() { return pads.submitPad(this); }
 
-  private openLevers() {
-    if (this.powerRestored) return;
-    const P = this.pz;
-    this.resetLevers();
-    this.openPad({
-      len: 3, letters: true, title: tr('kpLever'), pos: this.level.breakerPos, code: BREAKER_CODE,
-      onKey: (ch) => { P.leverOn['ABC'.indexOf(ch)] = true; this.audio.clunk(); },
-      ok: () => { P.leverLeds.forEach((m) => m.color.setRGB(0.1, 3, 0.4)); this.restorePower(); },
-      fail: () => {
-        // the board trips: everything drops out for a moment
-        this.level.powerTarget = 0; this.blackoutLeft = 1.3;
-        this.audio.distantBang(); this.hud.flash(); this.rig.shake = 0.6;
-        this.hud.message(tr('tripped'), 3);
-        setTimeout(() => this.resetLevers(), 350);
-      },
-    });
-  }
-  private resetLevers() { if (!this.powerRestored) this.pz.leverOn = [false, false, false]; }
+  openLevers() { return actions.openLevers(this); }
+  flagNum(k: string) { const v = this.flags[k]; return typeof v === 'number' ? v : 0; }
+  resetLevers() { if (!this.powerRestored) this.pz.leverOn = [false, false, false]; }
 
-  useVending() {
-    this.audio.clunk();
-    this.vendingUses++;
-    const tray = this.level.vendingTray;
-    let obj: THREE.Object3D;
-    if (this.vendingUses === 1) {
-      obj = this.level.makeBattery(tray.x, tray.y, tray.z);
-      this.level.addPickup('battery', obj);
-      this.addPickupInteractable(obj, 'battery');
-      setTimeout(() => this.hud.message(tr('notDrink'), 3), 1100);
-    } else {
-      obj = this.level.can(tray.x, tray.y - 0.03, tray.z, true, [0xb3261e, 0x1f4fb0, 0xd8c12a][this.vendingUses % 3]);
-      setTimeout(() => this.hud.message(this.vendingUses === 2 ? tr('iceCold') : tr('another'), 3), 1100);
-    }
-    obj.visible = false;
-    setTimeout(() => { obj.visible = true; this.rolling.push({ obj, vel: new THREE.Vector3(-0.9, 0, (Math.random() - 0.5) * 0.3), t: 0 }); }, 900);
-  }
+  useVending() { return actions.useVending(this); }
 
-  insertFuse() {
-    if (this.powerRestored || this.fusesHeld <= 0) { this.audio.click(0.5); return; }
-    this.fusesHeld--; this.fusesInstalled++;
-    const slot = this.level.fuseSlots[this.fusesInstalled - 1];
-    (slot.material as THREE.MeshBasicMaterial).color.setRGB(0.1, 2.2, 0.4);
-    this.audio.click(1); this.audio.click(0.7);
-    this.rig.shake = 0.25;
-    this.level.powerTarget = 0; this.blackoutLeft = 0.6; this.audio.distantBang();
-    this.updateObjective();
-    this.save(true);
-  }
+  insertFuse() { return actions.insertFuse(this); }
 
-  restorePower(silent = false) {
-    const L = this.level;
-    this.powerRestored = true;
-    this.pz.leverOn = [true, true, true];
-    this.pz.leverLeds.forEach((m) => m.color.setRGB(0.1, 3, 0.4));
-    L.liftLed.color.setRGB(0.1, 3, 0.3);
-    L.liftLight.intensity = 9;
-    this.updateObjective();
-    if (silent) { L.liftOpening = true; return; }
-    L.powerTarget = 0; this.blackoutLeft = 1.6;
-    this.audio.powerUp();
-    this.hud.message(tr('powerRestored'), 4.5);
-    setTimeout(() => { L.liftOpening = true; this.audio.gateCreak(); }, 1800);
-    setTimeout(() => { if (this.state === 'play') { this.audio.stinger(0.35); this.hud.message(tr('liftArrived'), 3.5); } }, 6500);
-  }
+  restorePower(silent = false) { return actions.restorePower(this, silent); }
+
+  // ------------------------------------------------------------------ endings
+  canLeave() { return threat.canLeave(this); }
+  pressLiftCall() { return threat.pressLiftCall(this); }
+
+  // ------------------------------------------------------------------ progress = threat
+  chimeT = 0;
+  /** Lift B's chime, with a caption for players who can't hear it. */
+  chime(pos: THREE.Vector3, vol: number) { return threat.chime(this, pos, vol); }
+  updateThreat(dt: number) { return threat.updateThreat(this, dt); }
 
   // ------------------------------------------------------------------ objectives & log
-  private nextHint(): Key | null {
-    const L = this.level, P = this.pz, c = this.clues;
-    if (this.powerRestored) return null;
-    if (this.fusesInstalled >= 3) return c.has('uvCab') ? null : 'h_cab';
-    if (this.fusesHeld > 0) return null;
-    if (!P.safeOpen) return c.has('safe') ? 'h_safe' : 'h_note';
-    if (!P.sumpDrained) return 'h_pump';
-    if (!L.storOpening) return 'h_stor';
-    if (!this.hasUV || (!c.has('uv409') && !this.hasKeycard)) return 'h_uv';
-    if (!this.hasKeycard) return 'h_locker';
-    if (!L.secOpening) return 'h_sec';
-    return null;
-  }
+  // ------------------------------------------------------------------ dispatcher hints
+  hintReadyAt = 0;
+  /** H: ask dispatch about the puzzle in front of you. Each call goes one tier more specific. */
+  callDispatch() { return journal.callDispatch(this); }
 
-  updateObjective() {
-    let main: string;
-    if (this.powerRestored) main = tr('objLift');
-    else if (this.fusesHeld > 0) main = tr('objInsert', this.fusesInstalled);
-    else if (this.fusesInstalled >= 3) main = tr('objLevers');
-    else main = tr('objFind', this.fusesFound);
-    const inv = tr('inv', this.fusesHeld, this.fusesInstalled, this.hasKeycard ? '✓' : '—', this.hasUV ? '✓' : '—', this.tapes.size);
-    const h = this.diff.hints ? this.nextHint() : null;
-    this.objectiveText = `${main}\n${inv}${h ? `\n${tr('hint', tr(h))}` : ''}`;
-    this.hud.setObjective(this.objectiveText);
-  }
+  updateObjective() { return journal.updateObjective(this); }
 
-  private showLog() {
-    const esc = (s: string) => s.replace(/</g, '&lt;');
-    const clueRows = CLUE_ORDER.filter((id) => this.clues.has(id)).map((id) => `<div>• ${esc(tr(`c_${id}` as Key))}</div>`).join('') || `<div class="dim">${tr('noClues')}</div>`;
-    const tapeRows = TAPES.map((t, i) => `<div class="${this.tapes.has(i) ? '' : 'dim'}">${this.tapes.has(i) ? '▶' : '·'} ${this.tapes.has(i) ? pick(t.title) : '— — —'}</div>`).join('');
-    const d = settings.lang === 'en' ? this.diff.label[0] : this.diff.label[1];
-    this.hud.showLog(`<h3>${tr('logT')}</h3><div>${esc(this.objectiveText).replace(/\n/g, '<br>')}</div><br>`
-      + `<div>${tr('cluesT')} ${this.clues.size}/${CLUE_ORDER.length}</div>${clueRows}<br>`
-      + `<div>${tr('tapesFound')} ${this.tapes.size}/6</div>${tapeRows}<br><div class="dim">${fmtTime(this.playTime)} · ${d}</div>`);
-  }
+  showLog() { return journal.showLog(this); }
 
   // ------------------------------------------------------------------ input
   onKey(e: KeyboardEvent) {
@@ -500,6 +240,10 @@ export class Game {
       } else if (e.code === 'KeyF') {
         if (this.battery <= 0) { this.hud.message(tr('battDepleted'), 2); return; }
         this.flashOn = !this.flashOn; this.audio.click(this.flashOn ? 1.2 : 0.8);
+      } else if (e.code === 'KeyR') {
+        if (!e.repeat && !this.hud.noteOpen) this.startReplay();
+      } else if (e.code === 'KeyH') {
+        if (!e.repeat) this.callDispatch();
       } else if (e.code === 'KeyQ') {
         this.toggleUV();
       } else if (e.code === 'Tab') {
@@ -508,6 +252,12 @@ export class Game {
       } else if (e.code === 'Escape') {
         this.hud.showNote(null);
       }
+    }
+    else if (this.state === 'replay') {
+      if (e.code === 'KeyR' || e.code === 'Escape') this.stopReplay();
+      else if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.scrub(-5);
+      else if (e.code === 'KeyD' || e.code === 'ArrowRight') this.scrub(5);
+      return;
     }
     if (e.code === 'KeyC' && (this.state === 'play' || this.state === 'tour') && this.padCode === null) this.toggleTour();
   }
@@ -520,88 +270,32 @@ export class Game {
     this.hud.message(tr(this.uvMode ? 'uvOn' : 'uvOff'), 1.2);
   }
 
-  toggleTour() {
-    if (this.state === 'tour') {
-      this.state = 'play';
-      this.rig.override = null;
-      this.rig.enabled = true;
-      this.rig.ground = groundY(this.rig.pos.x, this.rig.pos.z);
-      this.hud.message(tr('manual'), 1.5);
-    } else {
-      this.state = 'tour';
-      this.rig.enabled = false;
-      this.tourIdx = 0; this.tourT = 0;
-      this.tourFrom = { pos: this.rig.camera.position.clone(), yaw: this.rig.yaw, pitch: this.rig.pitch };
-      this.hud.message(tr('autoPatrol'), 2.5);
-    }
-  }
+  toggleTour() { return tour.toggleTour(this); }
 
   /** Freeze the camera at a reference shot (used for ?shot=N screenshots). */
-  freezeShot(i: number) {
-    this.frozenShot = i;
-    const s = SHOTS[i];
-    this.rig.override = { pos: new THREE.Vector3(...s.pos), yaw: s.yaw, pitch: s.pitch };
-    this.rig.pos.set(s.pos[0], 0, s.pos[2]);
-    this.hud.setCamLabel(s.label);
-  }
+  freezeShot(i: number) { return tour.freezeShot(this, i); }
+
+  // ------------------------------------------------------------------ bodycam playback
+  startReplay() { return playback.startReplay(this); }
+  scrub(d: number) { return playback.scrub(this, d); }
+  stopReplay() { return playback.stopReplay(this); }
+  updateReplay(dt: number) { return playback.updateReplay(this, dt); }
 
   // ------------------------------------------------------------------ save / load
-  save(force = false) {
-    if (this.frozenShot >= 0 || this.state === 'ending' || this.state === 'title') return;
-    if (!force && this.saveCd > 0) return;
-    this.saveCd = 1;
-    const L = this.level, P = this.pz;
-    if (this.state === 'play') this.checkpoint = { x: this.rig.pos.x, z: this.rig.pos.z, yaw: this.rig.yaw };
-    const taken: number[] = [];
-    for (let i = 0; i < this.initialPickups; i++) if (!L.pickups[i].obj.visible) taken.push(i);
-    const d: SaveData = {
-      taken, fusesHeld: this.fusesHeld, fusesFound: this.fusesFound, fusesInstalled: this.fusesInstalled,
-      hasKeycard: this.hasKeycard, secOpen: L.secOpening, storOpen: L.storOpening, vendingUses: this.vendingUses,
-      tapes: [...this.tapes], battery: this.battery, hasUV: this.hasUV, checkpoint: this.checkpoint,
-      powerRestored: this.powerRestored,
-      puzzles: { safe: P.safeOpen, sump: P.sumpDrained, locker: P.lockerOpen, valves: [...P.valves] },
-      clues: [...this.clues], mistakes: this.mistakes,
-      time: this.playTime, difficulty: this.diffKey,
-    };
-    writeSave(d);
-  }
+  save(force = false) { return saveGame.save(this, force); }
 
-  load(d: SaveData) {
-    const L = this.level, P = this.pz;
-    this.diffKey = d.difficulty in DIFF ? d.difficulty : 'normal';
-    this.diff = DIFF[this.diffKey];
-    for (const i of d.taken) if (L.pickups[i]) L.pickups[i].obj.visible = false;
-    this.fusesHeld = d.fusesHeld; this.fusesFound = d.fusesFound; this.fusesInstalled = d.fusesInstalled;
-    for (let i = 0; i < this.fusesInstalled; i++) (L.fuseSlots[i].material as THREE.MeshBasicMaterial).color.setRGB(0.1, 2.2, 0.4);
-    this.hasKeycard = d.hasKeycard;
-    this.hasUV = !!d.hasUV;
-    if (d.secOpen) { L.secOpening = true; L.secLed.color.setRGB(0.1, 3, 0.3); setPortal('SEC', true); }
-    if (d.storOpen) { L.storOpening = true; L.storLed.color.setRGB(0.1, 3, 0.3); setPortal('STOR', true); }
-    const pzs = d.puzzles ?? { safe: false, sump: false, locker: false, valves: [0, 0, 0] };
-    if (pzs.safe) { P.safeOpen = true; P.safeT = 1; P.safeLed.color.setRGB(0.1, 3, 0.3); }
-    if (pzs.sump) { P.sumpDrained = true; P.waterT = 1; }
-    if (pzs.locker) { P.lockerOpen = true; P.lockerT = 1; }
-    if (Array.isArray(pzs.valves) && pzs.valves.length === 3) P.valves = pzs.valves.map((v) => ((v | 0) % 4 + 4) % 4);
-    this.clues = new Set((d.clues ?? []).filter((c): c is ClueId => (CLUE_ORDER as string[]).includes(c)));
-    this.mistakes = d.mistakes ?? 0;
-    this.vendingUses = d.vendingUses;
-    this.tapes = new Set(d.tapes);
-    this.battery = d.battery;
-    this.checkpoint = d.checkpoint;
-    this.playTime = d.time;
-    if (d.powerRestored) this.restorePower(true);
-    this.rig.reset(d.checkpoint.x, d.checkpoint.z, d.checkpoint.yaw);
-    this.lastZone = zoneOf(d.checkpoint.x, d.checkpoint.z).id;
-    this.hud.setCamLabel(`CAM 02 / ${zoneOf(d.checkpoint.x, d.checkpoint.z).label}`);
-    this.updateObjective();
-  }
+  load(d: SaveData) { return saveGame.load(this, d); }
 
   // ------------------------------------------------------------------ main update
   update(dt: number, t: number) {
     const L = this.level;
+    if (this.state !== 'replay') this.sched.update(dt);
+    if (this.state === 'replay') this.updateReplay(dt);
     if (this.state === 'tour') this.updateTour(dt);
     if (this.frozenShot >= 0) this.freezeShot(this.frozenShot);
     if (this.state === 'play') {
+      const c = this.rig.camera.position;
+      this.rec.record(dt, this.sched.now, c.x, c.y, c.z, this.rig.yaw, this.rig.pitch, this.flashOn, this.uvMode && this.hasUV);
       this.playTime += dt;
       this.autosave -= dt;
       if (this.autosave <= 0) { this.autosave = 30; this.save(true); }
@@ -616,17 +310,18 @@ export class Game {
     } else if (this.state === 'play' && this.fusesFound > 0 && this.frozenShot < 0) {
       this.blackoutTimer -= dt;
       if (this.blackoutTimer <= 0) {
-        this.blackoutTimer = ((this.powerRestored ? 25 : 35) + Math.random() * 35) * this.diff.blackout;
-        L.powerTarget = 0.0; this.blackoutLeft = 0.6 + Math.random() * 0.9;
-        if (Math.random() < 0.5) this.audio.distantBang();
+        this.blackoutTimer = ((this.powerRestored ? 25 : 35) + rng.range(0, 35)) * this.diff.blackout;
+        L.powerTarget = 0.0; this.blackoutLeft = rng.range(0.6, 1.5);
+        if (rng.chance(0.5)) this.audio.distantBang();
       }
     }
 
     // zone mood: camera label, fog, rain level
-    const zone = zoneOf(this.rig.pos.x, this.rig.pos.z);
+    const zone = this.zoneHere();
     if (this.state !== 'tour' && this.frozenShot < 0 && zone.id !== this.lastZone) {
       this.lastZone = zone.id;
       this.hud.setCamLabel(`CAM 02 / ${zone.label}`);
+      if (this.diff.hints) this.updateObjective();
       this.save();
     }
     const fog = this.scene.fog as THREE.FogExp2;
@@ -647,12 +342,14 @@ export class Game {
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
     this.flashlight.position.copy(cam.position).addScaledVector(right, 0.12).add(new THREE.Vector3(0, -0.18, 0));
     this.flashlight.target.position.copy(this.flashlight.position).addScaledVector(this.flashDir, 5);
-    if (this.flashOn) { this.battery = Math.max(0, this.battery - dt * 0.3 * this.diff.drain); if (this.battery <= 0) this.flashOn = false; }
-    const flick = this.battery < 15 && Math.random() < 0.08 ? 0.3 : 1;
+    if (this.flashOn && this.state !== 'replay') { this.battery = Math.max(0, this.battery - dt * 0.3 * this.diff.drain); if (this.battery <= 0) this.flashOn = false; }
+    const flick = this.battery < 15 && !settings.photosensitive && fx() < 0.08 ? 0.3 : 1;
     const uv = this.uvMode && this.hasUV;
     this.flashlight.color.set(uv ? '#6a3dff' : '#eef6ff');
     this.flashlight.angle = uv ? 0.36 : 0.42;
     this.flashlight.intensity = this.flashOn ? (uv ? 20 : 38) * flick : 0;
+    // no shadow pass while the torch is off (castShadow itself stays on: toggling it recompiles shaders)
+    this.flashlight.shadow.autoUpdate = this.flashlight.intensity > 0;
     uvU.on.value = this.flashOn && uv ? flick : 0;
     (uvU.pos.value as THREE.Vector3).copy(this.flashlight.position);
     (uvU.dir.value as THREE.Vector3).copy(this.flashDir);
@@ -665,23 +362,28 @@ export class Game {
       r.vel.multiplyScalar(Math.exp(-dt * 2));
     }
 
+    this.updateThreat(dt);
+    this.director.update(dt);
     if (this.state === 'play') this.updatePlay(dt);
     if (this.state === 'ending') this.updateEnding(dt);
     void t;
   }
 
-  private canSee(pt: THREE.Vector3) {
+  canSee(pt: THREE.Vector3) {
     const cam = this.rig.camera;
+    cam.updateMatrixWorld();
     const v = pt.clone().project(cam);
     if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.08 || Math.abs(v.y) > 1.08) return false;
-    return this.lineOfSight(cam.position.x, cam.position.z, pt.x, pt.z);
+    return this.lineOfSight(cam.position.x, cam.position.z, pt.x, pt.z, cam.position.y);
   }
 
-  private lineOfSight(ax: number, az: number, bx: number, bz: number) {
+  /** 2D sight test against walls/occluders; boxes with a height range only block at eye height `y`. */
+  lineOfSight(ax: number, az: number, bx: number, bz: number, y?: number) {
     const boxes: AABB[] = [...this.level.wallColliders, ...this.level.occluders];
     const dx = bx - ax, dz = bz - az;
     for (const b of boxes) {
       if (b.tag === 'gate' || b.enabled === false) continue;
+      if (y !== undefined && (y > (b.y1 ?? L0_TOP) || y < (b.y0 ?? -Infinity))) continue;
       let t0 = 0, t1 = 1;
       const clip = (p: number, q: number) => {
         if (Math.abs(p) < 1e-9) return q >= 0;
@@ -696,7 +398,7 @@ export class Game {
   }
 
   /** Has the UV cone just swept over a hidden marking? */
-  private checkUvMarks() {
+  checkUvMarks() {
     if (!(uvU.on.value as number)) return;
     this.rig.camera.updateMatrixWorld();
     const from = this.flashlight.position;
@@ -714,7 +416,8 @@ export class Game {
     }
   }
 
-  private updatePlay(dt: number) {
+  updatePlay(dt: number) {
+    this.footage?.check(this.level.cctvScreens[FOOTAGE_FEED]);
     const L = this.level, rig = this.rig;
     // interaction target
     let best: Interactable | null = null, bestScore = Infinity;
@@ -740,9 +443,6 @@ export class Game {
     this.audio.presence = 0;
     postUniforms.glitch.value = Math.max((postUniforms.glitch.value as number) * Math.exp(-dt * 3), L.power < 0.35 ? 0.15 : 0);
     postUniforms.staticAmt.value = 0; postUniforms.redTint.value = 0;
-
-    // ending: walk into the lift car
-    if (this.powerRestored && L.liftOpen > 0.7 && rig.pos.z < -45.3 && rig.pos.x > -1.6 && rig.pos.x < 0.4) this.startEnding();
 
     // pointer lock lost -> pause
     this.lockGrace -= dt;
@@ -775,68 +475,16 @@ export class Game {
     if (this.state === 'paused') this.onPauseRequest();
   }
 
-  startEnding() {
-    if (this.pad) this.closePad();
-    this.state = 'ending';
-    this.endingT = 0;
-    this.rig.enabled = false;
-    this.audio.presence = 0;
-    clearSave();
-  }
+  endingKind: 'lift' | 'leave' | 'record' = 'lift';
+  startEnding(kind: 'lift' | 'leave' | 'record' = 'lift') { return endings.startEnding(this, kind); }
 
-  private rank() {
-    let score = this.tapes.size;
-    score += this.playTime < 900 ? 3 : this.playTime < 1260 ? 2 : this.playTime < 1800 ? 1 : 0;
-    score += this.clues.size >= CLUE_ORDER.length ? 1 : 0;
-    score -= Math.min(4, this.mistakes * 0.5);
-    score += this.diffKey === 'nightmare' ? 2 : this.diffKey === 'easy' ? -1 : 0;
-    return score >= 8 ? 'S' : score >= 6 ? 'A' : score >= 3.5 ? 'B' : score >= 1 ? 'C' : 'D';
-  }
+  /** How much of the night got on the record: clues, tapes, the word on playback, seeing through tape 4. */
+  recordPct() { return endings.recordPct(this); }
+  rank() { return endings.rank(this); }
 
-  private updateEnding(dt: number) {
-    this.endingT += dt;
-    const t = this.endingT;
-    postUniforms.glitch.value = Math.min(1, t * 0.4);
-    postUniforms.staticAmt.value = Math.max(0, (t - 2) * 0.4);
-    if (t > 4 && this.overlay.style.display !== 'flex') {
-      postUniforms.blackout.value = 1;
-      document.exitPointerLock?.();
-      const rank = this.rank();
-      const best = readBest();
-      const order = 'SABCD';
-      if (!best || order.indexOf(rank) < order.indexOf(best.rank) || (rank === best.rank && this.playTime < best.time)) writeBest({ time: this.playTime, rank });
-      const d = settings.lang === 'en' ? this.diff.label[0] : this.diff.label[1];
-      this.showOverlay(`<h1>${tr('endT')}</h1><p>CAM 02 / LIFT B — 03:${String(10 + Math.floor(this.playTime) % 49).padStart(2, '0')}</p>
-        <p class="small">${tr('endBody')}</p>
-        <p style="margin-top:1.4em">${tr('endStats', fmtTime(this.playTime), this.mistakes, this.tapes.size, this.clues.size, CLUE_ORDER.length, d)}</p>
-        <p style="font-size:42px;font-weight:900;margin:.3em 0;text-shadow:2px 0 #ff2a1f,-2px 0 #23d6ff">${tr('rank')} ${rank}</p>
-        <p class="small">${tr('playAgain')}</p>`);
-    }
-  }
+  updateEnding(dt: number) { return endings.updateEnding(this, dt); }
 
-  private updateTour(dt: number) {
-    const shot = SHOTS[this.tourIdx];
-    const from = this.tourFrom!;
-    this.tourT += dt;
-    const to = new THREE.Vector3(...shot.pos);
-    const cut = from.pos.distanceTo(to) > 14; // hard cut between distant areas
-    const moveT = cut ? 0.01 : 3.2, holdT = 3.0;
-    const k = Math.min(1, this.tourT / moveT);
-    const e = k * k * (3 - 2 * k);
-    const pos = from.pos.clone().lerp(to, e);
-    pos.y += Math.sin(this.tourT * 7) * 0.012 * (1 - Math.abs(2 * e - 1));
-    let dy = shot.yaw - from.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    this.rig.override = { pos, yaw: from.yaw + dy * e, pitch: from.pitch + (shot.pitch - from.pitch) * e };
-    if (cut && this.tourT < 0.25) postUniforms.staticAmt.value = 0.6; else if (this.state === 'tour') postUniforms.staticAmt.value = 0;
-    if (k >= 1) this.hud.setCamLabel(shot.label);
-    if (this.tourT > moveT + holdT) {
-      this.tourFrom = { pos: to, yaw: shot.yaw, pitch: shot.pitch };
-      this.tourIdx = (this.tourIdx + 1) % SHOTS.length;
-      this.tourT = 0;
-      this.rig.yaw = this.rig.targetYaw = shot.yaw; this.rig.pitch = this.rig.targetPitch = shot.pitch;
-      this.rig.pos.set(to.x, 0, to.z);
-    }
-  }
+  updateTour(dt: number) { return tour.updateTour(this, dt); }
 
   showOverlay(html: string) { this.overlay.innerHTML = html; this.overlay.style.display = 'flex'; }
   hideOverlay() { this.overlay.style.display = 'none'; }

@@ -1,18 +1,25 @@
 // Builds the corridor, side rooms, props and lights. Everything is procedural geometry.
 import * as THREE from 'three/webgpu';
+import { settings } from './settings';
 import {
   texture, uv, vec2, vec3, float, mix, smoothstep, uniform, reflector, time, sin, oneMinus,
 } from 'three/tsl';
 import * as T from './proceduralTextures';
 import { mulberry32 } from './proceduralTextures';
 import { buildExpansion } from './expansion';
+import { buildUpper } from './upper';
+import { buildDispatch } from './dispatch';
+import { buildTimelineProps } from './timeline';
+import { buildRoof } from './roof';
+import { FIRE, L0_TOP, L1_Y, ROOF_Y } from './nav';
 import { buildDressing } from './dressing';
 import { buildContent } from './content';
 import { buildPuzzles, type Puzzles, type ClueId } from './puzzles';
 
 export type PickupKind = 'fuse' | 'battery' | 'keycard' | 'tape' | 'uv';
 
-export interface AABB { x0: number; x1: number; z0: number; z1: number; enabled?: boolean; tag?: string }
+/** Collision / occlusion box. y0..y1 is optional: without it the box spans every floor. */
+export interface AABB { x0: number; x1: number; z0: number; z1: number; y0?: number; y1?: number; enabled?: boolean; tag?: string }
 
 export interface FlickerLight {
   light: THREE.PointLight | THREE.SpotLight;
@@ -68,24 +75,37 @@ export class Level {
   mats: Record<string, THREE.Material> = {};
 
   // gameplay hooks
-  pickups: { obj: THREE.Object3D; kind: PickupKind }[] = [];
+  /** Pickups with stable ids (saves refer to them by id, never by index). */
+  pickups: { id: string; obj: THREE.Object3D; kind: PickupKind }[] = [];
   fuseSlots: THREE.Mesh[] = [];
   gate!: THREE.Group;
   gateCollider!: AABB;
   liftDoor!: THREE.Mesh;
   liftCollider!: AABB;
   liftLight!: THREE.PointLight;
+  liftLamp!: FlickerLight;
+  liftSign!: THREE.Mesh;
   liftLed!: THREE.MeshBasicMaterial;
   liftPos = new THREE.Vector3(-0.6, 1.2, -44.2);
   liftOpen = 0;
   steadyLights = false;
+  /** EXIT sign over the sealed door behind the spawn (lights up when you may leave). */
+  exitMat!: THREE.MeshBasicMaterial;
+  exitDoorPos = new THREE.Vector3(0, 1.1, 0.3);
   secDoor!: THREE.Mesh;
+  /** L1 fire door parts (upper.ts). */
+  upper!: ReturnType<typeof buildUpper>;
+  /** L1 dispatch room parts (dispatch.ts). */
+  dispatch!: ReturnType<typeof buildDispatch>;
+  /** Roof parts (roof.ts). */
+  roof!: ReturnType<typeof buildRoof>;
   secCollider!: AABB;
   secLed!: THREE.MeshBasicMaterial;
   secReaderPos = new THREE.Vector3(18.45, 1.3, -38.5);
   secOpen = 0;
   secOpening = false;
   liftOpening = false;
+  liftClosing = false;
   cctvScreens: THREE.Mesh[] = [];
   swing?: { pivot: THREE.Object3D; light: THREE.PointLight; bulb: THREE.Object3D };
   boilerPos = new THREE.Vector3();
@@ -97,6 +117,8 @@ export class Level {
   vendingPos = new THREE.Vector3(1.4, 1.0, -18.5);
   ledMats: THREE.MeshBasicMaterial[] = [];
   floorMat!: THREE.MeshStandardNodeMaterial;
+  /** Wet-floor reflector (its mirror cameras follow the zone culling mask). */
+  reflector?: ReturnType<typeof reflector>;
   floorRect = { X0: 0, Z0: 0, W: 1, D: 1 };
   fanBlade?: THREE.Object3D;
   extraUpdates: ((dt: number, t: number) => void)[] = [];
@@ -123,6 +145,10 @@ export class Level {
     this.buildEnd();
     this.buildSpawn();
     buildExpansion(this);
+    this.upper = buildUpper(this);
+    this.dispatch = buildDispatch(this);
+    buildTimelineProps(this);
+    this.roof = buildRoof(this);
     buildDressing(this);
     buildContent(this);
     this.pz = buildPuzzles(this);
@@ -163,6 +189,8 @@ export class Level {
     const mesh = new THREE.Mesh(boxGeo(x0, x1, y0, y1, z0, z1, tile), mat);
     (opts.parent ?? this.root).add(mesh);
     const bb: AABB = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) };
+    // colliders without a range count as L0/B2 (below L0_TOP); anything reaching L1 carries its real height
+    if (Math.max(y0, y1) > L0_TOP + 0.1) { bb.y0 = Math.min(y0, y1); bb.y1 = Math.max(y0, y1); }
     if (opts.collide) this.colliders.push(bb);
     if (opts.wall) this.wallColliders.push(bb);
     if (opts.occlude) this.occluders.push(bb);
@@ -170,7 +198,9 @@ export class Level {
   }
 
   wall(mat: THREE.Material, x0: number, x1: number, z0: number, z1: number, y0 = 0, y1 = 3.6) {
-    return this.box(mat, x0, x1, y0, y1, z0, z1, { collide: y0 < 1.8, wall: y0 < 1.8, occlude: y0 < 0.5 && y1 > 2 });
+    const f = y0 >= ROOF_Y - 0.01 ? ROOF_Y : y0 >= L1_Y - 0.01 ? L1_Y : Math.min(0, y0); // floor this wall stands on
+    const solid = y0 - f < 1.8;
+    return this.box(mat, x0, x1, y0, y1, z0, z1, { collide: solid, wall: solid, occlude: y0 - f < 0.5 && y1 - f > 2 });
   }
 
   addLight(light: THREE.PointLight | THREE.SpotLight, mode: FlickerLight['mode'] = 'steady', emissive?: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial) {
@@ -213,11 +243,12 @@ export class Level {
     // ceiling (one plane covering everything)
     // ceiling in two pieces: the roof terrace outside corridor B's windows stays open to the sky
     this.tex.ceiling.repeat.set(1, 1);
-    for (const [x0, x1, z0, z1] of [[-2.6, 44, 0.8, -42.9], [-2.6, 16.4, -42.9, -51.2]]) {
+    // ...and a hole over the fire stair up to L1
+    for (const [x0, x1, z0, z1] of [[-2.6, FIRE.x0, 0.8, -42.9], [FIRE.x1, 44, 0.8, -42.9], [FIRE.x0, FIRE.x1, 0.8, FIRE.z1], [FIRE.x0, FIRE.x1, FIRE.z0, -42.9], [-2.6, 16.4, -42.9, -51.2]]) {
       const w = x1 - x0, d = z0 - z1;
       const g = new THREE.PlaneGeometry(w, d);
       const uvA = g.attributes.uv;
-      for (let i = 0; i < uvA.count; i++) uvA.setXY(i, uvA.getX(i) * w / 4, uvA.getY(i) * d / 4);
+      for (let i = 0; i < uvA.count; i++) uvA.setXY(i, (x0 + 2.6 + uvA.getX(i) * w) / 4, (z1 + 42.9 + uvA.getY(i) * d) / 4); // world-aligned: no seams
       const ceil = new THREE.Mesh(g, this.mats.ceiling);
       ceil.rotation.x = Math.PI / 2; ceil.position.set((x0 + x1) / 2, 3.6, (z0 + z1) / 2);
       this.root.add(ceil);
@@ -245,6 +276,7 @@ export class Level {
     refl.target.rotateX(-Math.PI / 2);
     refl.target.position.y = 0.001;
     this.scene.add(refl.target);
+    this.reflector = refl;
     refl.uvNode = refl.uvNode!.add(ripple.rg.sub(0.5).mul(worldUniforms.rippleAmount));
     const dryCol = det.rgb.mul(grime);
     mat.colorNode = mix(dryCol, dryCol.mul(0.22), wet);
@@ -404,7 +436,9 @@ export class Level {
       this.root.add(r);
     }
     this.notes.push({ mesh: this.makeNote(4.6, 0.785, -5.55, 0.3), clue: 'safe', lines: [
-      'NIGHT LOG — 11/19', '', 'Breaker blew again. Needs', '3 fuses. Spares:', '', ' 1 — wall safe, this room.', '     Code = the time the', '     power died. (clock)', ' 2 — dropped in the pump', '     room sump. Drain it.', ' 3 — locked in Security.', '', 'Tanaka has the keycard.' ] });
+      'NIGHT LOG — 11/19', '', 'Breaker blew again. Needs', '3 fuses. Spares:', '', ' 1 — wall safe, this room.', '     Code = the time the', '     power died.', ' 2 — dropped in the pump', '     room sump. Drain it.', ' 3 — locked in Security.', '', 'Tanaka has the keycard.' ] });
+    this.notes.push({ mesh: this.makeNote(5.35, 0.785, -5.62, -0.25), clue: 'report', lines: [
+      'INCIDENT REPORT — BLK 14', '', 'Circuit A trip, 11/18.', 'Outage 41 min.', '', 'Note: wall clocks on', 'circuit A stop when it', 'trips and are NOT reset', 'afterwards. Leave them.', '', '— FACILITIES' ] });
   }
 
   makeFuse(x: number, y: number, z: number) {
@@ -420,8 +454,10 @@ export class Level {
     return g;
   }
 
-  addPickup(kind: PickupKind, obj: THREE.Object3D) {
-    this.pickups.push({ obj, kind });
+  addPickup(kind: PickupKind, obj: THREE.Object3D, id: string) {
+    if (this.pickups.some((p) => p.id === id)) throw new Error(`duplicate pickup id ${id}`);
+    obj.userData.pickupId = id;
+    this.pickups.push({ id, obj, kind });
     return obj;
   }
 
@@ -650,7 +686,7 @@ export class Level {
     }
     // crate with a spare battery
     this.box(this.mats.wood, 7.3, 8.1, 0, 0.7, -26.9, -27.8, { collide: true });
-    this.addPickup('battery', this.makeBattery(7.7, 0.7, -27.35));
+    this.addPickup('battery', this.makeBattery(7.7, 0.7, -27.35), 'battery.pump');
     // puddle-side props
     this.box(this.mats.darkMetal, 7.6, 8.15, 0, 1.6, -22.2, -23.0, { collide: true }); // cabinet
     this.notes.push({ mesh: this.makeNote(7.55, 0.705, -27.0, -0.5), clue: 'pump', lines: [
@@ -723,9 +759,12 @@ export class Level {
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.12), lampMat); lamp.position.set(-0.6, 2.8, -44.22); this.root.add(lamp);
     this.liftLight = new THREE.PointLight('#A8C96A', 5, 9, 2);
     this.liftLight.position.set(-0.6, 2.5, -43.4);
-    this.addLight(this.liftLight, 'flicker', lampMat);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshStandardMaterial({ map: T.warningSign('LIFT B', '関係者以外立入禁止'), roughness: 0.7 }));
-    sign.position.set(1.4, 2.0, -44.29); this.root.add(sign);
+    lampMat.userData.dynamic = true;
+    this.liftLamp = this.addLight(this.liftLight, 'flicker', lampMat);
+    const signMat = new THREE.MeshStandardMaterial({ map: T.warningSign('LIFT B', '関係者以外立入禁止'), roughness: 0.7 });
+    signMat.userData.dynamic = true;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), signMat);
+    sign.position.set(1.4, 2.0, -44.29); sign.userData.dynamic = true; this.root.add(sign); this.liftSign = sign;
     void carMat;
   }
 
@@ -734,6 +773,7 @@ export class Level {
     this.wall(this.mats.concrete, -2.6, 2.6, 0.8, 0.4);
     this.box(this.mats.darkMetal, -0.6, 0.6, 0, 2.2, 0.42, 0.36);
     const exitMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 0.02, 0.02) });
+    this.exitMat = exitMat;
     const exit = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.05), exitMat);
     exit.position.set(0, 2.45, 0.38); this.root.add(exit);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.3), new THREE.MeshStandardMaterial({ map: T.warningSign('CORRIDOR A', 'SECTOR 4 — 夜間巡回'), roughness: 0.7 }));
@@ -789,7 +829,7 @@ export class Level {
         v = 0.93 + Math.random() * 0.07;
         if (Math.sin(t * 0.37 + L.seed) > 0.985) v = Math.random() < 0.5 ? 0.1 : 1;
       }
-      if (this.steadyLights) v = 1;
+      if (this.steadyLights || settings.photosensitive) v = 1;
       L.value = v * this.power;
       L.light.intensity = L.base * L.value;
       if (L.emissive && L.emissiveBase) {
@@ -813,6 +853,10 @@ export class Level {
       this.secOpen = Math.min(1, this.secOpen + dt * 0.8);
       this.secDoor.position.x = this.secOpen * 1.95;
       if (this.secOpen > 0.6) this.secCollider.enabled = false;
+    }
+    if (this.liftClosing && this.liftOpen > 0) {
+      this.liftOpen = Math.max(0, this.liftOpen - dt * 0.6);
+      this.liftDoor.position.y = this.liftOpen * 2.3;
     }
     if (this.liftOpening && this.liftOpen < 1) {
       this.liftOpen = Math.min(1, this.liftOpen + dt * 0.4);

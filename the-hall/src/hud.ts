@@ -1,3 +1,4 @@
+import { settings } from './settings';
 // Bodycam overlay HUD + game text layers.
 export class Hud {
   root: HTMLElement;
@@ -21,7 +22,7 @@ export class Hud {
     this.root = document.getElementById('hud')!;
     this.root.innerHTML = `
       <div class="tl">BODYCAM V3.2.1<br>UNIT 4417</div>
-      <div class="tr"><span class="rec"><i id="recdot"></i>REC</span><br><span id="clock"></span><br><span id="camlabel">CAM 02 / CORRIDOR A</span></div>
+      <div class="tr"><span class="rec"><i id="recdot"></i><span id="recword">REC</span></span><br><span id="clock"></span><br><span id="camlabel">CAM 02 / CORRIDOR A</span></div>
       <div class="bl"><span class="batt"><span class="battbody"><span id="battfill"></span></span><span class="battcap"></span></span> <span id="batt">92%</span> &nbsp;<span id="flashcnt"></span><br><span id="res"></span><br>FOV 110°<br>ISO 800</div>
       <div class="br"><div>L <span id="meterL" class="meter"></span></div><div>R <span id="meterR" class="meter"></span></div></div>
       <div id="objective"></div>
@@ -90,9 +91,13 @@ export class Hud {
   }
   /** Brief white-out (relief valve blowing, breaker trip). */
   flash() {
+    if (settings.photosensitive) return;
     this.flashFx.style.transition = 'none'; this.flashFx.style.opacity = '0.6';
     requestAnimationFrame(() => requestAnimationFrame(() => { this.flashFx.style.transition = 'opacity 0.9s ease-out'; this.flashFx.style.opacity = '0'; }));
   }
+
+  /** The bodycam's clock (what the HUD shows). It runs fast: see timeline.ts. */
+  clockTime() { return new Date(this.start + (performance.now() - this.t0)); }
 
   update(dt: number, levels: [number, number], battery: number, canvasH: number) {
     const now = performance.now();
@@ -118,6 +123,8 @@ export class Hud {
   setPrompt(s: string | null) { this.prompt.textContent = s ?? ''; this.prompt.style.opacity = s ? '1' : '0'; }
   setObjective(s: string) { this.objective.textContent = s; }
   setCamLabel(s: string) { this.camLabel.textContent = s; }
+  setPlayback(on: boolean) { document.getElementById('recword')!.textContent = on ? '◀◀ PLAY' : 'REC'; this.root.classList.toggle('playback', on); }
+  clearMessage() { this.msg.classList.remove('show'); this.msgTimer = 0; }
   message(s: string, secs = 4) {
     this.msg.textContent = s; this.msg.classList.add('show'); this.msgTimer = secs;
   }

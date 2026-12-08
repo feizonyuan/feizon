@@ -2,6 +2,7 @@
 // roof terrace beyond it, neon signs hanging off the facade, interior ad screens, sagging cable
 // bundles and street posters. Exterior neon is not on the building's breaker, so it keeps
 // glowing through blackouts.
+import { settings } from './settings';
 import * as THREE from 'three/webgpu';
 import type { Level } from './corridorBuilder';
 import { neonSignTexture, wallScreenMaterial } from './cityscape';
@@ -146,6 +147,7 @@ export function buildDressing(L: Level) {
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 10, 6), dm); mast.position.set(35.2, 5, -50.7); L.root.add(mast);
       for (let k = 1; k < 5; k++) { const x = new THREE.Mesh(new THREE.BoxGeometry(0.9 - k * 0.12, 0.03, 0.03), dm); x.position.set(35.2, k * 2.1, -50.7); L.root.add(x); }
       const bm = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.3, 0.2) });
+      bm.userData.dynamic = true;
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), bm); b.position.set(35.2, 10.1, -50.7); L.root.add(b);
       L.extraUpdates.push((_, t) => bm.color.setRGB(Math.sin(t * 2.2) > 0.6 ? 7 : 0.05, 0.25, 0.15));
     }
@@ -162,12 +164,13 @@ export function buildDressing(L: Level) {
       L.root.add(fr);
       const tex = neonSignTexture(['夜光'], '#ff2f7a', 1024, 300, 'HOTEL YAKOU · ホテル');
       const sm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: new THREE.Color(2.4, 2.4, 2.4) });
+      sm.userData.dynamic = true;
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.93), sm);
       sign.position.set(23.8, 3.35, -50.75); L.root.add(sign);
       const light = new THREE.PointLight("#ff3f8f", 22, 20, 1.6);
       light.position.set(23.8, 3.0, -48.2); L.root.add(light);
       L.extraUpdates.push((_, t) => {
-        const f = Math.sin(t * 0.9) * Math.sin(t * 2.3) > 0.93 ? (Math.random() < 0.5 ? 0.15 : 1) : 1;
+        const f = !settings.photosensitive && Math.sin(t * 0.9) * Math.sin(t * 2.3) > 0.93 ? (Math.random() < 0.5 ? 0.15 : 1) : 1;
         sm.color.setScalar(2.4 * f); light.intensity = 22 * f;
       });
     }
@@ -178,6 +181,7 @@ export function buildDressing(L: Level) {
     const hang = (z: number, text: string, color: string, lightCol: string, y0: number, h: number) => {
       const tex = verticalNeon(text, color);
       const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(2.2, 2.2, 2.2), side: THREE.DoubleSide });
+      mat.userData.dynamic = true;
       const w = h / 4;
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
       sign.position.set(-3.05 - w / 2, y0 + h / 2, z); sign.rotation.y = 0; L.root.add(sign);
@@ -187,7 +191,7 @@ export function buildDressing(L: Level) {
       const light = new THREE.PointLight(lightCol, 7, 9, 1.8);
       light.position.set(-3.4, 1.9, z + (z > -20 ? -1.2 : 1.2)); L.root.add(light);
       L.extraUpdates.push((_, t) => {
-        const f = Math.sin(t * 1.7 + z) * Math.sin(t * 3.1) > 0.95 ? 0.2 : 1;
+        const f = !settings.photosensitive && Math.sin(t * 1.7 + z) * Math.sin(t * 3.1) > 0.95 ? 0.2 : 1;
         mat.color.setScalar(2.2 * f); light.intensity = 7 * f;
       });
     };

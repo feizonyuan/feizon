@@ -4,6 +4,7 @@
 //   B2 painted code 0719 -> storage -> UV lamp
 //   UV maintenance ink -> locker 17 padlock 409 -> keycard -> security -> fuse 3
 //   UV over the breaker -> lever restart order C, A, B -> power -> lift B
+import { fx } from './rng';
 import * as THREE from 'three/webgpu';
 import { uniform, positionWorld, texture, vec3, float, smoothstep, normalize, dot, length, clamp, uv } from 'three/tsl';
 import type { Level } from './corridorBuilder';
@@ -17,9 +18,16 @@ export const PRESSURE_TARGET = 13;
 export const PRESSURE_MAX = 16;
 export const VALVE_W = [1, 2, 4] as const;
 export const LOCKER_NO = 17;
+/** P11: every spare fuse carries a stamped tag — position (Roman) and one digit of lift B's service code. */
+export const FUSE_MARKS: Record<string, { pos: 'I' | 'II' | 'III'; digit: string }> = {
+  'fuse.sump': { pos: 'I', digit: '4' },
+  'fuse.safe': { pos: 'II', digit: '1' },
+  'fuse.security': { pos: 'III', digit: '7' },
+};
+export const LIFT_CODE = (['I', 'II', 'III'] as const).map((p) => Object.values(FUSE_MARKS).find((m) => m.pos === p)!.digit).join('');
 
-export type ClueId = 'clock' | 'safe' | 'pump' | 'storHint' | 'stor' | 'roster' | 'uv17' | 'uv409' | 'restart' | 'uvCab';
-export const CLUE_ORDER: ClueId[] = ['safe', 'clock', 'pump', 'storHint', 'stor', 'uv17', 'roster', 'uv409', 'restart', 'uvCab'];
+export type ClueId = 'clock' | 'safe' | 'report' | 'pump' | 'storHint' | 'stor' | 'roster' | 'uv17' | 'uv409' | 'restart' | 'uvCab' | 'fuseI' | 'fuseII' | 'fuseIII' | 'footage' | 'symbols' | 'timeSheet' | 'radioLog' | 'pumpLog' | 'camFast' | 'timeline';
+export const CLUE_ORDER: ClueId[] = ['safe', 'report', 'clock', 'pump', 'storHint', 'stor', 'uv17', 'roster', 'uv409', 'restart', 'uvCab', 'footage', 'fuseI', 'fuseII', 'fuseIII', 'symbols', 'timeSheet', 'radioLog', 'pumpLog', 'camFast', 'timeline'];
 
 /** UV lamp cone, shared by every maintenance-ink decal. */
 export const uvU = {
@@ -46,7 +54,7 @@ function inkTex(lines: { t: string; s: number }[], w = 512, h = 256, extra?: (g:
   for (const l of lines) {
     y += l.s * 0.6;
     g.save();
-    g.translate(w / 2, y); g.rotate(-0.04 + Math.random() * 0.03);
+    g.translate(w / 2, y); g.rotate(-0.04 + fx() * 0.03);
     g.font = `700 ${l.s}px "Comic Sans MS", "Segoe Print", "WenQuanYi Zen Hei", sans-serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.globalAlpha = 0.9; g.fillText(l.t, 0, 0);
@@ -56,7 +64,7 @@ function inkTex(lines: { t: string; s: number }[], w = 512, h = 256, extra?: (g:
   extra?.(g);
   // marker texture: break the strokes up a little
   const img = g.getImageData(0, 0, w, h), d = img.data;
-  for (let i = 3; i < d.length; i += 4) if (d[i] > 0) d[i] *= 0.65 + Math.random() * 0.35;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 0) d[i] *= 0.65 + fx() * 0.35;
   g.putImageData(img, 0, 0);
   return tex(c);
 }
@@ -85,7 +93,7 @@ function plateTex(text: string, w = 96, h = 54, bg = '#d8d4c4', fg = '#1a1a1a', 
   return tex(c);
 }
 
-function clockTex() {
+function clockTex(min = 14) {
   const { c, g } = canvas(256, 256);
   const cx = 128, cy = 128;
   g.fillStyle = '#e9e4d4'; g.beginPath(); g.arc(cx, cy, 124, 0, PI * 2); g.fill();
@@ -102,8 +110,8 @@ function clockTex() {
   const hand = (a: number, len: number, wdt: number, col: string) => {
     g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = col; g.fillRect(-wdt / 2, -len, wdt, len + 14); g.restore();
   };
-  hand(((2 + 14 / 60) / 12) * PI * 2, 58, 8, '#111');
-  hand((14 / 60) * PI * 2, 92, 5, '#111');
+  hand(((2 + min / 60) / 12) * PI * 2, 58, 8, '#111');
+  hand((min / 60) * PI * 2, 92, 5, '#111');
   hand((47 / 60) * PI * 2, 98, 2, '#b3261e');
   g.fillStyle = '#111'; g.beginPath(); g.arc(cx, cy, 7, 0, PI * 2); g.fill();
   // cracked glass
@@ -135,7 +143,7 @@ function gaugeTex() {
 function safeFrontTex() {
   const { c, g } = canvas(256, 230);
   g.fillStyle = '#3a3f44'; g.fillRect(0, 0, 256, 230);
-  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${Math.random() * 0.06})`; g.fillRect(Math.random() * 256, Math.random() * 230, 2 + Math.random() * 6, 1 + Math.random() * 3); }
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${fx() < 0.5 ? '0,0,0' : '255,255,255'},${fx() * 0.06})`; g.fillRect(fx() * 256, fx() * 230, 2 + fx() * 6, 1 + fx() * 3); }
   g.strokeStyle = '#22262a'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 214);
   // keypad block
   g.fillStyle = '#16181a'; g.fillRect(150, 40, 80, 120);
@@ -167,7 +175,7 @@ function rosterTex() {
   // someone circled 17 in biro
   g.strokeStyle = 'rgba(30,50,160,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(70, 81 + 4 * 22, 58, 12, -0.05, 0, PI * 2); g.stroke();
   const img = g.getImageData(0, 0, 256, 360), d = img.data;
-  for (let i = 0; i < d.length; i += 4) { const k = 0.8 + Math.random() * 0.2; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k * 0.96; }
+  for (let i = 0; i < d.length; i += 4) { const k = 0.8 + fx() * 0.2; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k * 0.96; }
   g.putImageData(img, 0, 0);
   return tex(c);
 }
@@ -194,6 +202,39 @@ export class Puzzles {
   lockerDoor = new THREE.Group();
   padlock = new THREE.Group();
   padlockPos = new THREE.Vector3();
+  // --- R1 clock face (the anomaly director can nudge it a minute)
+  clockFace!: THREE.MeshStandardMaterial;
+  private clockMaps: Record<number, THREE.Texture> = {};
+  setClockMinute(min: number) {
+    this.clockMaps[14] ??= this.clockFace.map!;
+    this.clockFace.map = this.clockMaps[min] ??= clockTex(min);
+    this.clockFace.needsUpdate = true;
+  }
+
+  // --- lift B floor indicator (progress = threat: it climbs as power comes back)
+  liftFloor = '';
+  private liftCanvas?: { g: CanvasRenderingContext2D; t: THREE.CanvasTexture };
+  setLiftFloor(text: string) {
+    if (!this.liftCanvas || text === this.liftFloor) return;
+    this.liftFloor = text;
+    const { g, t } = this.liftCanvas;
+    g.fillStyle = '#060404'; g.fillRect(0, 0, 128, 64);
+    if (text) {
+      g.font = '700 44px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#ff3a1a'; g.shadowColor = '#ff2a00'; g.shadowBlur = 10; g.fillText(text, 64, 34); g.shadowBlur = 0;
+    }
+    t.needsUpdate = true;
+  }
+  initLiftIndicator(root: THREE.Object3D) {
+    const { c, g } = canvas(128, 64);
+    const t = tex(c);
+    this.liftCanvas = { g, t };
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.18), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.6, 1.6, 1.6) }));
+    m.position.set(-0.6, 2.6, -44.255); root.add(m);
+    this.liftFloor = '-';
+    this.setLiftFloor('');
+  }
+
   // --- breaker levers
   levers: THREE.Object3D[] = [];
   leverOn = [false, false, false];
@@ -235,6 +276,7 @@ export function buildPuzzles(L: Level): Puzzles {
   // ================================================================ R1: stopped wall clock + wall safe
   {
     const face = new THREE.Mesh(new THREE.CircleGeometry(0.24, 48), new THREE.MeshStandardMaterial({ map: clockTex(), roughness: 0.35, emissive: new THREE.Color(0.08, 0.08, 0.07), emissiveMap: null }));
+    P.clockFace = face.material as THREE.MeshStandardMaterial;
     face.rotation.y = PI; face.position.set(5.0, 2.2, -5.02); add(face);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.02, 8, 48), L.mats.black);
     rim.rotation.y = PI; rim.position.set(5.0, 2.2, -5.03); add(rim);
@@ -258,7 +300,7 @@ export function buildPuzzles(L: Level): Puzzles {
     const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.008), P.safeLed); led.position.set(0.39, 0.15, 0.033); P.safeDoor.add(led);
     const fuse = L.makeFuse(6.2, y0 + 0.03, -10.84);
     fuse.userData.gate = () => P.safeT > 0.55;
-    L.addPickup('fuse', fuse);
+    L.addPickup('fuse', fuse, 'fuse.safe');
   }
 
   // ================================================================ pump room: valve manifold, gauge, flooded sump
@@ -313,7 +355,7 @@ export function buildPuzzles(L: Level): Puzzles {
     P.water.rotation.x = -PI / 2; P.water.position.set((bx0 + bx1) / 2, 0.5, (bz0 + bz1) / 2); add(P.water);
     const fuse = L.makeFuse(5.5, 0.012, -27.0);
     fuse.userData.gate = () => P.waterT > 0.8; fuse.userData.reach = 2.2;
-    L.addPickup('fuse', fuse);
+    L.addPickup('fuse', fuse, 'fuse.sump');
     for (let i = 0; i < 9; i++) {
       const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.03 + L.rnd() * 0.05, 0), L.mats.concrete2);
       r.position.set(bx0 + 0.2 + L.rnd() * 1.6, 0.03, bz0 + 0.2 + L.rnd() * 0.9); add(r);
@@ -360,7 +402,7 @@ export function buildPuzzles(L: Level): Puzzles {
     P.padlockPos.set(lx + 0.185, 1.02, lz + 0.28);
     const card = L.makeKeycard(lx, 1.21, lz - 0.02);
     card.userData.gate = () => P.lockerT > 0.5;
-    L.addPickup('keycard', card);
+    L.addPickup('keycard', card, 'keycard.locker17');
   }
 
   // ================================================================ breaker restart levers (corridor A panel)
@@ -378,6 +420,10 @@ export function buildPuzzles(L: Level): Puzzles {
       const led = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.02, 0.01) });
       const lm = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.012, 0.012), led); lm.position.set(1.98, bx.y - 0.03, z); add(lm);
       P.leverLeds.push(led);
+      // function plate under each lever: the restart procedure is written in terms of these
+      const fn = ['MAIN', 'LIFT/LTG', 'PUMP 07'][i];
+      const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.034), new THREE.MeshStandardMaterial({ map: plateTex(fn, 168, 48, '#d8d4c4', '#111', 26), roughness: 0.7, emissive: new THREE.Color(0.06, 0.06, 0.06) }));
+      fp.rotation.y = -PI / 2; fp.position.set(1.98, bx.y - 0.075, z); add(fp);
     });
   }
 
@@ -405,5 +451,6 @@ export function buildPuzzles(L: Level): Puzzles {
   P.examines.push({ pos: new THREE.Vector3(47.6, -3.6 + 1.7, -47.9), radius: 4.0, label: 'exPaint', msg: 'msgPaint', clue: 'stor' });
 
   L.extraUpdates.push((dt) => P.update(dt, performance.now() / 1000));
+  P.initLiftIndicator(L.root);
   return P;
 }

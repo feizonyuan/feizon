@@ -10,10 +10,21 @@ import { Cctv } from './cctv';
 import { Menu } from './menu';
 import { settings, onSettingsChange, readSave, clearSave, DIFF, type SaveData } from './settings';
 import { tr } from './i18n';
+import { installDebug } from './debug';
+import { LightZones } from './lightZones';
+import { shareMaterials } from './materialLib';
+import { mergeStatic, referencedObjects, staticCandidates } from './staticMerge';
+import { warmUp } from './warmup';
+import { ZoneCull } from './zoneCull';
+import { AutoQuality } from './autoQuality';
+import { Telemetry } from './telemetry';
 
 const params = new URLSearchParams(location.search);
 
 async function boot() {
+  const bootT: Record<string, number> = {}; let bt = performance.now();
+  const mark = (k: string) => { const n = performance.now(); bootT[k] = Math.round(n - bt); bt = n; };
+  (window as any).__bootTimes = bootT;
   const app = document.getElementById('app')!;
   const renderer = new THREE.WebGPURenderer({ antialias: false, forceWebGL: params.has('webgl') });
   renderer.setPixelRatio(1);
@@ -25,6 +36,7 @@ async function boot() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   app.appendChild(renderer.domElement);
   await renderer.init();
+  mark('init');
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#05080c');
@@ -34,8 +46,23 @@ async function boot() {
   camera.position.set(0, EYE, -1.5);
 
   const level = new Level(scene);
+  mark('level');
   const city = buildCity(scene);
-  level.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  mark('city');
+  // Only the flashlight casts shadows. Casters: solid lit meshes. Not: unlit/glowing (signs, bulbs, screens),
+  // see-through (glass, water), and floor/ceiling slabs, which can never shade anything a torch at eye height sees.
+  const box = new THREE.Box3(), size = new THREE.Vector3();
+  level.root.updateMatrixWorld(true);
+  level.root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.receiveShadow = true;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const unlit = mats.every((x) => (x as THREE.MeshBasicMaterial).isMeshBasicMaterial || x.transparent);
+    box.setFromObject(m).getSize(size);
+    const slab = size.y < 0.08 && size.x * size.z > 4 && (box.max.y < 0.1 || box.min.y > 3);
+    m.castShadow = !unlit && !slab && !m.userData.noShadow;
+  });
 
   const rig = new BodycamRig(camera, renderer.domElement, () => level.colliders);
   const hud = new Hud();
@@ -43,22 +70,68 @@ async function boot() {
   const { pipeline, bloomNode } = createPost(renderer, scene, camera);
   const cctv = new Cctv(level.cctvScreens);
   const game = new Game(level, rig, audio, hud, scene);
+  // share identical materials; anything the game recolours at runtime is kept as its own copy (?ownmats: off)
+  if (!params.has('ownmats')) {
+    const P = level.pz;
+    const r = shareMaterials(level.root, [
+      level.liftLed, level.exitMat, level.secLed, level.storLed, level.vendingSignMat, ...level.ledMats,
+      ...level.fuseSlots.map((m) => m.material as THREE.Material), ...level.lights.map((l) => l.emissive),
+      P.safeLed, P.clockFace, ...P.leverLeds,
+    ]);
+    (window as any).__matShare = r;
+  }
+  // bake static props/walls per zone x material (?nomerge: off, and expose the candidates for the test)
+  {
+    const cands = staticCandidates(level.root, referencedObjects([game, level, level.pz, cctv]));
+    if (params.has('nomerge')) (window as any).__mergeCandidates = cands;
+    else (window as any).__merge = mergeStatic(level.root, cands);
+  }
+  // draw only the camera's zone and its neighbours (?nocull: draw everything)
+  const zoneCull = params.has('nocull') ? null : new ZoneCull(level.root);
+  // the floor reflector renders the scene again from a mirror copy of the camera: give it the same mask
+  const reflBase = (level.reflector as any)?.reflector;
+  if (zoneCull && reflBase?.getVirtualCamera) zoneCull.followers = () => [reflBase.getVirtualCamera(camera)];
+  (window as any).__zoneCull = zoneCull;
+  // ?alllights: render every light directly (A/B reference for the zone light pool)
+  const lightZones = params.has('alllights') ? null : new LightZones(level.root, [game.flashlight]);
+  (window as any).__lightZones = lightZones;
+  const lzPos = new THREE.Vector3();
+  cctv.stage = (i, on) => game.footage?.stage(i, on);
+  // each security monitor is lit as if you stood where its camera is
+  if (lightZones) {
+    let lzSnap: ReturnType<LightZones['snapshot']> = [];
+    cctv.beforeFeed = (c) => { lzSnap = lightZones.snapshot(); lightZones.update(c.position, 0); };
+    cctv.afterFeed = () => lightZones.restore(lzSnap);
+  }
   rig.onLockChange = (l) => game.onLockChange(l);
   rig.onLockError = () => game.onLockError();
   (window as any).__game = game;
+  if (import.meta.env.DEV || params.has('debug')) (window as any).__renderer = renderer;
+  if (import.meta.env.DEV || params.has('debug')) installDebug(game);
+  (window as any).__shotCount = SHOTS.length;
 
+  const telemetry = new Telemetry(game, __VERSION__, () => ((renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL2'));
+  if (import.meta.env.DEV || params.has('debug')) (window as any).__tel = telemetry;
   // ---------------------------------------------------------- settings
+  // adaptive resolution; off for reference shots and automated runs (software rendering is always slow)
+  const aq = new AutoQuality();
+  const aqAllowed = !params.has('shot') && !navigator.webdriver;
+  let aqTold = false;
+  if (import.meta.env.DEV || params.has('debug')) (window as any).__aq = aq;
   const applySettings = () => {
     rig.sensitivity = 0.0022 * settings.sensitivity;
     rig.invertY = settings.invertY;
+    rig.bobScale = settings.headBob;
+    if (camera.fov !== settings.fov) { camera.fov = settings.fov; camera.updateProjectionMatrix(); }
     audio.setVolume(settings.volume);
     baseExposure.value = settings.brightness;
     postUniforms.distortion.value = 0.32 * settings.distortion;
     postUniforms.ca.value = 0.0035 * (0.3 + 0.7 * settings.distortion);
     const dpr = window.devicePixelRatio || 1;
-    const pr = settings.quality === 'low' ? 0.7 : settings.quality === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, params.has('hq') ? 2 : 1.75);
+    if (!settings.autoQuality) aq.reset();
+    const pr = aq.scale * (settings.quality === 'low' ? 0.7 : settings.quality === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, params.has('hq') ? 2 : 1.75));
     if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); renderer.setSize(window.innerWidth, window.innerHeight); }
-    game.flashlight.castShadow = settings.quality !== 'low';
+    game.flashlight.castShadow = settings.quality !== 'low' && aq.shadows;
     if (game.state !== 'title') game.updateObjective();
   };
   onSettingsChange(applySettings);
@@ -91,6 +164,7 @@ async function boot() {
       hud.message(tr('intro'), 5);
       game.playDispatch();
     }
+    telemetry.begin();
     rig.lock();
   };
   const menu = new Menu({
@@ -108,7 +182,18 @@ async function boot() {
   });
   renderer.domElement.addEventListener('click', () => { if (game.state === 'play' && !rig.locked) rig.lock(); });
   applySettings();
+  // compile every pipeline now, behind the loading screen (?nowarm: skip, to compare)
+  if (!params.has('nowarm')) {
+    camera.updateMatrixWorld();
+    lightZones?.update(camera.getWorldPosition(lzPos), 0);
+    camera.layers.enableAll();
+    const ms = warmUp({ renderer, scene, torch: game.flashlight, render: () => pipeline.render(), extra: () => cctv.renderAll(renderer, scene) });
+    (window as any).__warmMs = ms;
+    zoneCull?.invalidate();
+    mark('warm');
+  }
   menu.showTitle();
+  document.getElementById('loading')?.remove();
 
   // ---------------------------------------------------------- screenshot / reference modes
   const shot = params.get('shot');
@@ -138,7 +223,12 @@ async function boot() {
   const fpsEl = document.getElementById('fps');
   renderer.setAnimationLoop(() => {
     const now = performance.now();
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; elapsed += dt;
+    const frame = (now - last) / 1000;
+    if (aqAllowed && settings.autoQuality) {
+      const r = aq.update(frame, game.state === 'play' || game.state === 'replay');
+      if (r) { applySettings(); if (r < 0 && !aqTold) { aqTold = true; hud.message(tr('autoDown', Math.round(aq.scale * 100)), 4); } }
+    }
+    const dt = Math.min(0.05, frame) * ((window as any).__timeScale ?? 1); last = now; elapsed += dt;
     const t = elapsed;
     if (game.state !== 'title' && game.state !== 'paused') {
       rig.update(dt);
@@ -148,12 +238,20 @@ async function boot() {
       camera.position.set(Math.sin(t * 0.1) * 0.15, EYE, -1.5);
       camera.rotation.set(-0.02, Math.sin(t * 0.13) * 0.12, 0, 'YXZ');
     }
+    telemetry.update(dt, frame);
     level.update(dt, t);
     city.update(dt);
     audio.updateListener(camera, dt);
     hud.update(dt, audio.levels(), game.battery, renderer.domElement.height);
     renderer.toneMappingExposure = baseExposure.value * game.exposureGain;
+    if (settings.photosensitive) { // cap full-screen glitch/static so nothing strobes
+      postUniforms.glitch.value = Math.min(postUniforms.glitch.value as number, 0.12);
+      postUniforms.staticAmt.value = Math.min(postUniforms.staticAmt.value as number, 0.15);
+    }
     cctv.update(dt, renderer, scene, rig.pos);
+    camera.updateMatrixWorld();
+    zoneCull?.update(camera, camera.getWorldPosition(lzPos));
+    lightZones?.update(camera.getWorldPosition(lzPos), game.state === 'play' || game.state === 'replay' ? dt : 0);
     pipeline.render();
     if (fpsEl) { fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} FPS · ${(renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL2'}`; fpsAcc = 0; fpsN = 0; } }
   });

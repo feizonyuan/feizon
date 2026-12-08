@@ -127,9 +127,9 @@ export function buildContent(L: Level) {
     [28.2, 0.93, -32.35, -0.2], // storage shelf (keypad)
     [55.4, Y + 0.855, -47.25, 0.6], // boiler room workbench
   ];
-  tapes.forEach(([x, y, z, r], i) => L.addPickup('tape', makeTape(L, i + 1, x, y, z, r)));
+  tapes.forEach(([x, y, z, r], i) => L.addPickup('tape', makeTape(L, i + 1, x, y, z, r), `tape.${i + 1}`));
 
   // ================================================================ UV lamp (storage shelf)
-  L.addPickup('uv', makeUvLamp(L, 27.6, 1.53, -32.35));
+  L.addPickup('uv', makeUvLamp(L, 27.6, 1.53, -32.35), 'uv.lamp');
   void dm;
 }

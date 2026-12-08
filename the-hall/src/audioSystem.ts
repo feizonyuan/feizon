@@ -88,6 +88,26 @@ export class AudioSystem {
     return s;
   }
 
+  /** Lift B's arrival chime, placed in the shaft: soft bell partials, very wet. */
+  liftChime(pos: THREE.Vector3, vol = 0.2) {
+    if (!this.started) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const panner = ctx.createPanner();
+    panner.panningModel = 'HRTF'; panner.distanceModel = 'inverse'; panner.refDistance = 2; panner.rolloffFactor = 0.9;
+    panner.positionX.value = pos.x; panner.positionY.value = pos.y; panner.positionZ.value = pos.z;
+    const out = ctx.createGain(); out.gain.value = vol;
+    out.connect(panner); panner.connect(this.master);
+    const wet = ctx.createGain(); wet.gain.value = 2.2; panner.connect(wet).connect(this.reverbSend);
+    [[1318.5, 0], [987.8, 0.42]].forEach(([f, dt]) => {
+      for (const [m, a] of [[1, 1], [2.76, 0.35], [5.4, 0.12]]) {
+        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * m;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(0.25 * a, t + dt + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + dt + 2.2 / m);
+        o.connect(g).connect(out); o.start(t + dt); o.stop(t + dt + 2.4);
+      }
+    });
+  }
+
   /** A spatial hum (vending machine compressor, pump motor, fluorescent buzz). */
   addHum(pos: THREE.Vector3, freq: number, type: OscillatorType, vol: number, lpFreq = 400) {
     const ctx = this.ctx;

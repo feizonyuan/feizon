@@ -569,6 +569,27 @@ export function signTex(lines: string[], bg = '#e8e4d8', fg = '#141414', w = 512
   return toTexture(c, { repeat: false });
 }
 
+/** Small portrait checklist plate: a header, then label/value rows. */
+export function plateTex(title: string, rows: [string, string][], foot: string, w = 320, h = 400) {
+  const { c, ctx } = canvas(w, h);
+  ctx.fillStyle = '#d8d2c0'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 6; ctx.strokeRect(10, 10, w - 20, h - 20);
+  ctx.fillStyle = '#1e3a6a'; ctx.fillRect(16, 16, w - 32, 62);
+  ctx.fillStyle = '#f0ece0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '700 26px "Noto Sans JP", Arial, sans-serif'; ctx.fillText(title, w / 2, 47);
+  rows.forEach(([k, v], i) => {
+    const y = 120 + i * 58;
+    ctx.fillStyle = '#202020'; ctx.textAlign = 'left'; ctx.font = '700 24px Arial, sans-serif'; ctx.fillText(k, 32, y);
+    ctx.textAlign = 'right'; ctx.font = '900 28px Arial, sans-serif'; ctx.fillText(v, w - 32, y);
+    ctx.fillStyle = '#7a7466'; ctx.fillRect(32, y + 26, w - 64, 2);
+  });
+  ctx.fillStyle = '#8a1a14'; ctx.textAlign = 'center'; ctx.font = '700 20px Arial, sans-serif'; ctx.fillText(foot, w / 2, h - 44);
+  const img = ctx.getImageData(0, 0, w, h); const d = img.data; const er = makeFbm(9, 4, 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; const k = 0.75 + er(x / w, y / h) * 0.35; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; }
+  ctx.putImageData(img, 0, 0);
+  return toTexture(c, { repeat: false });
+}
+
 export function keycardTex() {
   const { c, ctx } = canvas(256, 160);
   ctx.fillStyle = '#e8e8e2'; ctx.fillRect(0, 0, 256, 160);
