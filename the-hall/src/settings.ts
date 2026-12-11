@@ -9,6 +9,7 @@ export interface Settings {
   brightness: number; // 0.6 .. 1.6 (exposure multiplier)
   quality: Quality;
   autoQuality: boolean; // lower the render resolution by itself when frames are slow
+  intro: boolean; // play the opening sequence before the title screen
   distortion: number; // 0 .. 1 (bodycam lens)
   grain: number; // 0 .. 1.5
   lang: Lang;
@@ -23,7 +24,7 @@ export interface Settings {
 
 const KEY = 'thehall.settings.v1';
 const DEFAULTS: Settings = {
-  sensitivity: 1, volume: 0.85, brightness: 1, quality: 'medium', autoQuality: true, distortion: 1, grain: 1, lang: 'zh', difficulty: 'normal', invertY: false,
+  sensitivity: 1, volume: 0.85, brightness: 1, quality: 'medium', autoQuality: true, intro: true, distortion: 1, grain: 1, lang: 'zh', difficulty: 'normal', invertY: false,
   headBob: 0.6, fov: 100, photosensitive: false, captions: true,
 };
 

@@ -1,3 +1,4 @@
+import { introQuiet, introCovering } from './intro'; // first: the opening sequence starts before three.js and the level are evaluated
 import * as THREE from 'three/webgpu';
 import { Level, worldUniforms } from './corridorBuilder';
 import { buildCity, cityUniforms } from './cityscape';
@@ -45,6 +46,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(100, window.innerWidth / window.innerHeight, 0.05, 600);
   camera.position.set(0, EYE, -1.5);
 
+  await introQuiet(); // the next steps block the page for a moment: not during the intro's animation
   const level = new Level(scene);
   mark('level');
   const city = buildCity(scene);
@@ -187,6 +189,7 @@ async function boot() {
     camera.updateMatrixWorld();
     lightZones?.update(camera.getWorldPosition(lzPos), 0);
     camera.layers.enableAll();
+    await introQuiet();
     const ms = warmUp({ renderer, scene, torch: game.flashlight, render: () => pipeline.render(), extra: () => cctv.renderAll(renderer, scene) });
     (window as any).__warmMs = ms;
     zoneCull?.invalidate();
@@ -194,6 +197,8 @@ async function boot() {
   }
   menu.showTitle();
   document.getElementById('loading')?.remove();
+  (window as any).__ready = true;
+  dispatchEvent(new Event('thehall:ready')); // the opening sequence waits for this
 
   // ---------------------------------------------------------- screenshot / reference modes
   const shot = params.get('shot');
@@ -252,7 +257,7 @@ async function boot() {
     camera.updateMatrixWorld();
     zoneCull?.update(camera, camera.getWorldPosition(lzPos));
     lightZones?.update(camera.getWorldPosition(lzPos), game.state === 'play' || game.state === 'replay' ? dt : 0);
-    pipeline.render();
+    if (!introCovering()) pipeline.render(); // nothing to see under the opening sequence
     if (fpsEl) { fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} FPS · ${(renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL2'}`; fpsAcc = 0; fpsN = 0; } }
   });
 }

@@ -5,7 +5,7 @@ Design source: the Drive doc 《THE HALL 扩建与落地计划（修正版）》
 
 ## Commands
 - `npm run dev`: dev server (`__game` / `__debug` on `window`)
-- `npm run check`: tsc, then `tests/lint.cjs`, then `tests/flow.cjs` (Playwright end-to-end run of the whole puzzle chain, endings, replay, hints, save migration). Run it after every change.
+- `npm run check`: tsc, then `tests/lint.cjs`, then `tests/flow.cjs` (Playwright end-to-end run of the whole puzzle chain, endings, replay, hints, save migration), then `tests/intro.cjs` (opening sequence, screenshots in `tests/out/intro-*.png`). Run it after every change.
 - `npm run check:static`: plays the flow with merging off and checks that no static-merge candidate ever changes.
 - `npm run check:shots`: loads all `?shot=N` cameras, fails on console errors or a scene over budget, and writes screenshots to `tests/out/` for a person to look at.
   `SHOT=N node tests/shots.cjs` rechecks one camera.
@@ -32,6 +32,7 @@ Design source: the Drive doc 《THE HALL 扩建与落地计划（修正版）》
   - Respect `settings.headBob`.
   - Important sounds need a caption (`settings.captions`).
 - **Text.** Every player-facing string goes in `i18n.ts` with both EN and ZH. Paper notes are keyed by their first English line. Use `{F}` / `{T}` for the fuse and tape totals.
+- **Opening sequence.** `src/intro.ts` is imported first by `main.ts` and starts before three.js loads. Blocking boot steps wait for `introQuiet()`; the 3D view isn't drawn while `introCovering()`. It never runs under automation unless the URL has `?intro`.
 - **Lights.**
   - Level point lights are sources for the zone light pool (`src/lightZones.ts`); don't toggle `light.visible` to switch them, since that recompiles every shader. Change `intensity` or `base` instead.
   - A light that moves at runtime needs `userData.zone` set when it is built.

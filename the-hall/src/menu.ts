@@ -78,6 +78,7 @@ export class Menu {
     slider(tr('sBright'), 0.6, 1.8, 0.01, () => settings.brightness, (v) => (settings.brightness = v));
     seg<Quality>(tr('sQuality'), [['low', tr('low')], ['medium', tr('medium')], ['high', tr('high')]], () => settings.quality, (v) => (settings.quality = v));
     seg<'y' | 'n'>(tr('sAutoQ'), [['n', tr('off')], ['y', tr('on')]], () => (settings.autoQuality ? 'y' : 'n'), (v) => (settings.autoQuality = v === 'y'));
+    seg<'y' | 'n'>(tr('sIntro'), [['n', tr('off')], ['y', tr('on')]], () => (settings.intro ? 'y' : 'n'), (v) => (settings.intro = v === 'y'));
     slider(tr('sDist'), 0, 1, 0.01, () => settings.distortion, (v) => (settings.distortion = v), (v) => `${Math.round(v * 100)}%`);
     slider(tr('sGrain'), 0, 1.5, 0.01, () => settings.grain, (v) => (settings.grain = v), (v) => `${Math.round(v * 100)}%`);
     slider(tr('sBob'), 0, 1, 0.05, () => settings.headBob, (v) => (settings.headBob = v), (v) => `${Math.round(v * 100)}%`);
