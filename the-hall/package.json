@@ -1,0 +1,27 @@
+{
+  "name": "the-hall",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/flow.cjs",
+    "check": "tsc --noEmit && node tests/lint.cjs && node tests/flow.cjs && node tests/intro.cjs",
+    "check:shots": "node tests/shots.cjs",
+    "lint": "node tests/lint.cjs",
+    "check:static": "NOMERGE=1 node tests/flow.cjs",
+    "package": "node tests/package.cjs && node tests/itch.cjs",
+    "check:intro": "node tests/intro.cjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "*",
+    "typescript": "*",
+    "vite": "*"
+  }
+}
