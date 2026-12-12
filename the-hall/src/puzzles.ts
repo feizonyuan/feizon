@@ -440,11 +440,11 @@ export function buildPuzzles(L: Level): Puzzles {
   mark([{ t: 'K.T.', s: 70 }, { t: 'LOCKER 17', s: 92 }], 1.3, 0.62, [27.5, 2.78, -32.015], PI, 'uv17', 'uvFound17', (g) => arrow(g, 330, 70, 130));
   // locker room, end wall of the aisle between the rows
   mark([{ t: '17', s: 120 }, { t: '4 · 0 · 9', s: 110 }, { t: '— K.T.', s: 50 }], 1.1, 0.95, [8.015, 1.45, -48.5], PI / 2, 'uv409', 'uvFound409');
-  // above the breaker in corridor A
+  // above the breaker in the west wing
   mark([{ t: 'RESET', s: 60 }, { t: 'C → A → B', s: 104 }], 0.95, 0.5, [2.188, 2.22, -15.6], -PI / 2, 'uvCab', 'uvFoundCab');
   // decoys / story
   mark([{ t: 'THE LIFT', s: 90 }, { t: 'IS NOT EMPTY', s: 90 }], 1.4, 0.6, [-2.188, 1.7, -40.2], PI / 2, null, 'uvFoundOther');
-  mark([{ t: '11/19 — 02:14', s: 70 }, { t: 'IT CAME UP AGAIN', s: 70 }], 1.2, 0.45, [6.6, 2.55, -5.015], PI, null, 'uvFoundOther');
+  mark([{ t: '01/19 — 02:14', s: 70 }, { t: 'IT CAME UP AGAIN', s: 70 }], 1.2, 0.45, [6.6, 2.55, -5.015], PI, null, 'uvFoundOther');
   mark([{ t: 'DON\'T WAIT FOR', s: 66 }, { t: 'THE DOORS TO CLOSE', s: 66 }], 1.3, 0.42, [-0.6, 1.7, -47.18], 0, null, 'uvFoundOther');
 
   // ================================================================ painted storage code in B2 (examinable)

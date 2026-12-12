@@ -208,7 +208,7 @@ async function boot() {
     game.state = 'play';
     level.steadyLights = true;
     const cam = params.get('cam');
-    if (cam) { const [x, y, z, yaw, pitch] = cam.split(',').map(Number); SHOTS.push({ pos: [x, y, z], yaw, pitch: pitch || 0, label: 'CAM 02 / TEST' }); }
+    if (cam) { const [x, y, z, yaw, pitch] = cam.split(',').map(Number); SHOTS.push({ pos: [x, y, z], yaw, pitch: pitch || 0, label: 'BC-06 · TEST' }); }
     game.freezeShot(cam ? SHOTS.length - 1 : Math.max(0, Math.min(SHOTS.length - 1, parseInt(shot, 10) || 0)));
     if (params.has('flash')) game.flashOn = true;
     if (params.has('uv')) { game.hasUV = true; game.uvMode = true; game.flashOn = true; }

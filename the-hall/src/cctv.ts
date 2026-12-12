@@ -6,9 +6,9 @@ import { texture, uv, vec3, float, sin, time, hash, floor, screenUV, mix } from 
 const FOOTAGE_STAMP_FEED = 3; // CAM 05: the locker footage is a little earlier than the rest (P8 reads it)
 
 const FEEDS: { label: string; pos: [number, number, number]; look: [number, number, number] }[] = [
-  { label: 'CAM 01  CORRIDOR A', pos: [1.8, 3.3, -0.2], look: [-0.5, 0.5, -20] },
+  { label: 'CAM 01  WEST WING', pos: [1.8, 3.3, -0.2], look: [-0.5, 0.5, -20] },
   { label: 'CAM 03  JUNCTION', pos: [2.0, 3.2, -36.6], look: [-0.8, 0.4, -43] },
-  { label: 'CAM 04  CORRIDOR B', pos: [3.0, 3.2, -39.0], look: [20, 0.5, -41] },
+  { label: 'CAM 04  EAST WING', pos: [3.0, 3.2, -39.0], look: [20, 0.5, -41] },
   { label: 'CAM 05  LOCKERS', pos: [14.9, 2.7, -43.0], look: [13.6, 1.1, -45.9] },
   { label: 'CAM 06  STAIRS B2', pos: [35.6, 3.3, -39], look: [44, -3.2, -41.5] },
   { label: 'CAM 07  BOILER', pos: [44.6, -0.5, -47.5], look: [52, -3.2, -36] },

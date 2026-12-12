@@ -245,3 +245,12 @@
   性能：加载里最卡的两步（建关卡、预编译着色器）只在提示页和简报这种静态画面时执行（`introQuiet()`），动画播放时不跑；动画盖住画面时不渲染 3D（`introCovering()`）。
   `tests/intro.cjs`（并入 `npm run check`）：自动化运行不出现、提示页、P 切换光敏、工作室字卡、开机终端、标题、四张卡、加载完才交给标题菜单、短按不跳过、长按跳过、点击继续、无报错；每个阶段截图到 tests/out/intro-*.png。
   工作室名先写的是 "FEIZON"（`intro.ts` 顶部的 STUDIO 常量），要改直接说。
+
+## 改名《请勿乘坐》 DO NOT BOARD（2026-12-12，分支 rebrand/do-not-board）
+- 原名、HUD 文字和日期与 Jav 的短片《The Hall》重合，上架前换掉。
+- 名字：THE HALL → DO NOT BOARD《请勿乘坐》（标题页、开场字幕、网页标题、README、package 名、存档导出文件名）。
+- 记录仪 BODYCAM V3.2.1 → NOCTA KR-7（固件 2019.04 不变）；呼号 4417 → 6417（保留 417，吊牌合成 417 的呼应不变）。
+- 区域 CORRIDOR A / B → WEST WING 西廊 / EAST WING 东廊（zone id 不变）；HUD 机位 "CAM 02 / X" → "BC-06 · X"，监控画面仍是 CAM 0x。
+- 日期 11/17–11/21 → 01/17–01/21（2027 年），只换月份，避开 02/14 和 02:14 混淆；所有谜题答案和时间不变。
+- 存档 localStorage 键沿用 thehall.*，旧存档照常读取。
+- 开场画面（吊灯 → 日光灯管、瓷砖墙）还没改，要先装依赖跑 npm run check 和截图。

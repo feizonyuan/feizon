@@ -46,7 +46,7 @@ export function updateEnding(g: Game, dt: number) {
     const title = k === 'lift' ? tr('endT') : k === 'leave' ? tr('endLeaveT') : tr('endRecordT');
     const name = k === 'lift' ? tr('endLiftName') : k === 'leave' ? tr('endLeaveName') : tr('endRecordName');
     const body = k === 'lift' ? tr('endBody') : k === 'leave' ? tr('endLeaveBody') : tr('endRecordBody');
-    g.showOverlay(`<h1>${title}</h1><p>CAM 02 / ${k === 'lift' ? 'LIFT B' : 'CORRIDOR A'} — 03:${String(10 + Math.floor(g.playTime) % 49).padStart(2, '0')}</p>
+    g.showOverlay(`<h1>${title}</h1><p>BC-06 · ${k === 'lift' ? 'LIFT B' : 'WEST WING'} — 03:${String(10 + Math.floor(g.playTime) % 49).padStart(2, '0')}</p>
       <p class="small">${body}</p>
       <p style="margin-top:1.2em;letter-spacing:.2em">${name}</p>
       <p>${tr('endStats', fmtTime(g.playTime), g.mistakes, g.tapes.size, g.clues.size, CLUE_ORDER.length, g.flagNum('hintsUsed'), d)}</p>

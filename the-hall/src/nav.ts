@@ -18,11 +18,11 @@ export const RSTAIR = { x0: 27.4, x1: 35, z0: -30.4, z1: -28, rampX0: 27.8, ramp
 export const ROOF = { x0: 3, x1: 35, z0: -31, z1: -20 };
 
 export const ZONES: Zone[] = [
-  { id: 'A', label: 'CORRIDOR A', x0: -2.2, x1: 2.2, z0: -36, z1: 0.4, floor: 0 },
+  { id: 'A', label: 'WEST WING', x0: -2.2, x1: 2.2, z0: -36, z1: 0.4, floor: 0 },
   { id: 'R1', label: 'ROOM 1', x0: 2.4, x1: 8.2, z0: -11, z1: -5, floor: 0 },
   { id: 'R2', label: 'PUMP ROOM 07', x0: 2.4, x1: 8.2, z0: -28, z1: -22, floor: 0 },
   { id: 'J', label: 'JUNCTION', x0: -2.2, x1: 2.4, z0: -44.3, z1: -36, floor: 0 },
-  { id: 'B', label: 'CORRIDOR B', x0: 2.4, x1: STAIR_X0, z0: -42.5, z1: -38.5, floor: 0 },
+  { id: 'B', label: 'EAST WING', x0: 2.4, x1: STAIR_X0, z0: -42.5, z1: -38.5, floor: 0 },
   { id: 'LOCK', label: 'LOCKER ROOM', x0: 8, x1: 16, z0: -50.5, z1: -42.7, floor: 0 },
   { id: 'SEC', label: 'SECURITY', x0: 14, x1: 20, z0: -38.3, z1: -32, floor: 0 },
   { id: 'STOR', label: 'STORAGE', x0: 24, x1: 31, z0: -38.3, z1: -32, floor: 0 },

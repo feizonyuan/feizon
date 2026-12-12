@@ -436,9 +436,9 @@ export class Level {
       this.root.add(r);
     }
     this.notes.push({ mesh: this.makeNote(4.6, 0.785, -5.55, 0.3), clue: 'safe', lines: [
-      'NIGHT LOG — 11/19', '', 'Breaker blew again. Needs', '3 fuses. Spares:', '', ' 1 — wall safe, this room.', '     Code = the time the', '     power died.', ' 2 — dropped in the pump', '     room sump. Drain it.', ' 3 — locked in Security.', '', 'Tanaka has the keycard.' ] });
+      'NIGHT LOG — 01/19', '', 'Breaker blew again. Needs', '3 fuses. Spares:', '', ' 1 — wall safe, this room.', '     Code = the time the', '     power died.', ' 2 — dropped in the pump', '     room sump. Drain it.', ' 3 — locked in Security.', '', 'Tanaka has the keycard.' ] });
     this.notes.push({ mesh: this.makeNote(5.35, 0.785, -5.62, -0.25), clue: 'report', lines: [
-      'INCIDENT REPORT — BLK 14', '', 'Circuit A trip, 11/18.', 'Outage 41 min.', '', 'Note: wall clocks on', 'circuit A stop when it', 'trips and are NOT reset', 'afterwards. Leave them.', '', '— FACILITIES' ] });
+      'INCIDENT REPORT — BLK 14', '', 'Circuit A trip, 01/18.', 'Outage 41 min.', '', 'Note: wall clocks on', 'circuit A stop when it', 'trips and are NOT reset', 'afterwards. Leave them.', '', '— FACILITIES' ] });
   }
 
   makeFuse(x: number, y: number, z: number) {
@@ -776,7 +776,7 @@ export class Level {
     this.exitMat = exitMat;
     const exit = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.05), exitMat);
     exit.position.set(0, 2.45, 0.38); this.root.add(exit);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.3), new THREE.MeshStandardMaterial({ map: T.warningSign('CORRIDOR A', 'SECTOR 4 — 夜間巡回'), roughness: 0.7 }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.3), new THREE.MeshStandardMaterial({ map: T.warningSign('WEST WING', 'SECTOR 4 — 夜間巡回'), roughness: 0.7 }));
     sign.rotation.y = 0; sign.position.set(-1.4, 1.7, 0.39); this.root.add(sign);
   }
 

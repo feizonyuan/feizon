@@ -1,4 +1,4 @@
-// Corridor B and everything beyond the junction: locker room, security office, storage,
+// East wing and everything beyond the junction: locker room, security office, storage,
 // stairwell and the B2 boiler room. All procedural.
 import * as THREE from 'three/webgpu';
 import type { Level, AABB } from './corridorBuilder';
@@ -62,7 +62,7 @@ export function buildExpansion(L: Level) {
   fixture(L, 23, 3.5, -40.5, '#ffffff', 0, 'steady', true, true);
   fixture(L, 31.5, 3.5, -40.5, '#c8dcff', 11, 'flicker');
   // signs
-  sign(L, ['CORRIDOR B', 'B 通路 · SECTOR 4'], 1.1, 0.55, 3.2, 2.0, -38.49, PI, '#d8b21c');
+  sign(L, ['EAST WING', '東廊 · SECTOR 4'], 1.1, 0.55, 3.2, 2.0, -38.49, PI, '#d8b21c');
   sign(L, ['警備室 →', 'SECURITY'], 0.8, 0.4, 14.8, 1.8, -38.49, PI);
   sign(L, ['← 更衣室', 'LOCKER ROOM'], 0.8, 0.4, 13.0, 1.8, -42.49, 0);
   sign(L, ['倉庫', 'STORAGE'], 0.6, 0.3, 29.4, 1.9, -38.49, PI);
@@ -116,7 +116,7 @@ export function buildExpansion(L: Level) {
   for (const x of [9.6, 13.0]) L.box(dm, x - 0.04, x + 0.04, 0, 0.42, -44.1, -44.2);
   L.addPickup('battery', L.makeBattery(9.8, 0.47, -44.15), 'battery.locker');
   L.notes.push({ mesh: L.makeNote(11.2, 0.475, -44.15, 0.2), lines: [
-    'SHIFT CHANGE — 11/20', '', 'Tanaka never handed the', 'Security keycard back.', 'It is probably in his locker.', '',
+    'SHIFT CHANGE — 01/20', '', 'Tanaka never handed the', 'Security keycard back.', 'It is probably in his locker.', '',
     'He padlocked it. Combination', 'lock, of course. He writes', 'everything in that UV marker', 'from the storage room.', '', 'Nobody has seen Tanaka.' ] });
   fixture(L, 12, 3.5, -46.5, '#c8ffe8', 15, 'buzz', true);
 

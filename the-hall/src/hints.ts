@@ -41,7 +41,7 @@ export const PUZZLES: PuzzleEntry[] = [
     id: 'storage', zones: ['B', 'STOR', 'STAIR', 'BOIL'], active: (g) => !g.level.storOpening,
     hints: [
       ['DISPATCH: Storage code gets posted somewhere. Check the note on that door.', '调度：仓库密码会贴在某个地方。看看门上那张纸条。'],
-      ['DISPATCH: Downstairs. Boiler room, B2, end of corridor B.', '调度：楼下。B2 锅炉房，B 走廊尽头。'],
+      ['DISPATCH: Downstairs. Boiler room, B2, end of the east wing.', '调度：楼下。B2 锅炉房，东廊尽头。'],
       ['DISPATCH: Red paint on the boiler room wall. Four digits.', '调度：锅炉房墙上的红漆。四位数。'],
     ],
   },
@@ -72,8 +72,8 @@ export const PUZZLES: PuzzleEntry[] = [
   {
     id: 'security', zones: ['B', 'SEC', 'LOCK'], active: (g) => g.hasKeycard && !g.level.secOpening,
     hints: [
-      ['DISPATCH: That keycard is security\'s. Corridor B.', '调度：那张门禁卡是警备室的。B 走廊。'],
-      ['DISPATCH: Reader\'s by the security door, north side of corridor B.', '调度：读卡器在警备室门边，B 走廊北侧。'],
+      ['DISPATCH: That keycard is security\'s. East wing.', '调度：那张门禁卡是警备室的。东廊。'],
+      ['DISPATCH: Reader\'s by the security door, north side of the east wing.', '调度：读卡器在警备室门边，东廊北侧。'],
       ['DISPATCH: Swipe it at the security door.', '调度：在警备室门口刷卡。'],
     ],
   },
@@ -90,8 +90,8 @@ export const PUZZLES: PuzzleEntry[] = [
     id: 'insert', zones: ['A', 'J', 'B', 'R1', 'R2'], active: (g) => g.fusesHeld > 0 && !g.powerRestored,
     hints: [
       ['DISPATCH: Get those fuses into the breaker.', '调度：把保险丝装进配电箱。'],
-      ['DISPATCH: Breaker\'s in corridor A, on the right side.', '调度：配电箱在 A 走廊右侧。'],
-      ['DISPATCH: Corridor A, by the vending machine. Slot them in.', '调度：A 走廊，售货机旁边。插进去。'],
+      ['DISPATCH: Breaker\'s in the west wing, on the right side.', '调度：配电箱在西廊右侧。'],
+      ['DISPATCH: West wing, by the vending machine. Slot them in.', '调度：西廊，售货机旁边。插进去。'],
     ],
   },
   {

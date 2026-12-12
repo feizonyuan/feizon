@@ -1,4 +1,6 @@
-# THE HALL
+# DO NOT BOARD 《请勿乘坐》
+
+(formerly THE HALL)
 
 网页版第一人称恐怖解谜游戏（执法记录仪视角）。Three.js + WebGPU（自动回退 WebGL2），**零外部资产**：模型、贴图、音效全部在运行时程序化生成。
 

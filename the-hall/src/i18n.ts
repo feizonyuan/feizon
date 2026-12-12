@@ -93,8 +93,8 @@ const S = {
   another: ['Another one rolls out.', '又滚出来一罐。'],
   powerRestored: ['POWER RESTORED — LIFT B IS OPEN (JUNCTION)', '电力恢复 — B 号电梯已开启（交汇处）'],
   liftArrived: ['...it came up for you.', '……它是上来接你的。'],
-  objLift: ['OBJECTIVE: REACH LIFT B — JUNCTION, END OF CORRIDOR A', '目标：前往 B 号电梯 — A 走廊尽头的交汇处'],
-  objInsert: ['OBJECTIVE: INSERT FUSES AT THE BREAKER IN CORRIDOR A ({0}/{F})', '目标：回到 A 走廊配电箱插入保险丝 ({0}/{F})'],
+  objLift: ['OBJECTIVE: REACH LIFT B — JUNCTION, END OF THE WEST WING', '目标：前往 B 号电梯 — 西廊尽头的交汇处'],
+  objInsert: ['OBJECTIVE: INSERT FUSES AT THE BREAKER IN THE WEST WING ({0}/{F})', '目标：回到西廊配电箱插入保险丝 ({0}/{F})'],
   objLevers: ['OBJECTIVE: RESET THE BREAKER LEVERS IN THE RIGHT ORDER', '目标：按正确顺序复位配电箱拉闸'],
   objFind: ['OBJECTIVE: FIND {F} SPARE FUSES ({0}/{F}) — RESTORE THE BREAKER', '目标：找到 {F} 枚备用保险丝 ({0}/{F}) — 修复配电箱'],
   inv: ['FUSES ×{0} · INSTALLED {1}/{F} · KEYCARD {2} · UV {3} · TAPES {4}/{T}', '保险丝 ×{0} · 已装 {1}/{F} · 门禁卡 {2} · 紫外灯 {3} · 录音带 {4}/{T}'],
@@ -103,7 +103,7 @@ const S = {
   manual: ['MANUAL CONTROL', '手动控制'],
   autoPatrol: ['AUTO PATROL — PRESS C TO TAKE CONTROL', '自动巡检 — 按 C 接管'],
   rewound: ['RECORDING RESUMED', '录像已恢复'],
-  intro: ['NIGHT PATROL — CORRIDOR A. THE DOOR LOCKED BEHIND YOU.', '夜间巡逻 — A 走廊。身后的门锁上了。'],
+  intro: ['NIGHT PATROL — WEST WING. THE DOOR LOCKED BEHIND YOU.', '夜间巡逻 — 西廊。身后的门锁上了。'],
   sndChime: ['[LIFT CHIME]', '【电梯“叮”的一声】'],
   sndChimeBelow: ['[A LIFT CHIME, SOMEWHERE BELOW]', '【电梯“叮”的一声，从下面某处传来】'],
   replayEmpty: ['NOTHING RECORDED YET', '还没有录像'],
@@ -111,11 +111,11 @@ const S = {
   replayHelp: ['PLAYBACK — [A]/[D] SCRUB · [R] BACK TO LIVE', '回放 — [A]/[D] 快退/快进 · [R] 回到实时'],
   replayTip: ['[R] PLAY BACK THE LAST 90 SECONDS', '[R] 回放最近 90 秒'],
   heardAgain: ['...again?', '……又？'],
-  dispAgainLive: ['DISPATCH: 4417, good. Lift\'s on its way up for — [static] —', '调度：4417，很好。电梯正在上来接——【杂音】——'],
-  dispAgainFull: ['DISPATCH: 4417, good. Lift\'s on its way up for you. Same as last time. Again.', '调度：4417，很好。电梯正在上来接你。和上次一样。又一次。'],
+  dispAgainLive: ['DISPATCH: 6417, good. Lift\'s on its way up for — [static] —', '调度：6417，很好。电梯正在上来接——【杂音】——'],
+  dispAgainFull: ['DISPATCH: 6417, good. Lift\'s on its way up for you. Same as last time. Again.', '调度：6417，很好。电梯正在上来接你。和上次一样。又一次。'],
   dispReplay: ['DISPATCH: Your feed cut out just now. Run the last minute back for me. [R]', '调度：你的画面刚才断了。把最近一分钟回放给我看看。[R]'],
   radioTip: ['[H] RADIO DISPATCH FOR HELP', '[H] 呼叫调度台求助'],
-  dispWait: ['DISPATCH: ...[static]... give it a minute, 4417.', '调度：……【杂音】……等一会儿，4417。'],
+  dispWait: ['DISPATCH: ...[static]... give it a minute, 6417.', '调度：……【杂音】……等一会儿，6417。'],
   dispNothing: ['DISPATCH: Nothing I can tell you from here. Keep moving.', '调度：我这边没什么能告诉你的。继续走。'],
   hintsT: ['DISPATCH ADVICE', '调度台的建议'],
   wrongCode: ['ACCESS DENIED', '密码错误'],
@@ -142,13 +142,13 @@ const S = {
   endLiftName: ['ENDING: LIFT B', '结局：B 号电梯'],
   endLeaveT: ['RECORDING RESUMED', '录像继续'],
   endLeaveName: ['ENDING: THE STAIRS', '结局：楼梯'],
-  endLeaveBody: ['UNIT 4417 LEFT BLOCK 14 BY THE ROOF FIRE ESCAPE.<br>THE DOOR AT THE BOTTOM OPENED ONTO CORRIDOR A.<br>DISPATCH: "4417, ALARM ON BLOCK 14 AGAIN."', '4417 号单位从屋顶的消防梯离开了 14 号楼。<br>楼梯底下的门通向 A 走廊。<br>调度："4417，14 号楼又报警了。"'],
+  endLeaveBody: ['UNIT 6417 LEFT BLOCK 14 BY THE ROOF FIRE ESCAPE.<br>THE DOOR AT THE BOTTOM OPENED ONTO THE WEST WING.<br>DISPATCH: "6417, ALARM ON BLOCK 14 AGAIN."', '6417 号单位从屋顶的消防梯离开了 14 号楼。<br>楼梯底下的门通向西廊。<br>调度："6417，14 号楼又报警了。"'],
   endRecordT: ['RECORD COMPLETE', '记录完整'],
   endRecordName: ['ENDING: THE ROSTER', '结局：值班表'],
-  endRecordBody: ['INCIDENT REPORT — BLOCK 14. UNIT 4417 COMPLETED THE NIGHT PATROL.<br>NO FAULT FOUND. LIFT B NOT IN SERVICE.<br>LOCKER ROOM ROSTER, SLOT 17: <i>(blank)</i> — ASSIGNED TO 4417.', '事故报告 — 14 号楼。4417 号单位完成夜间巡逻。<br>未发现故障。B 号电梯未投入使用。<br>更衣室值班表，第 17 格：<i>（空白）</i>——分配给 4417。'],
+  endRecordBody: ['INCIDENT REPORT — BLOCK 14. UNIT 6417 COMPLETED THE NIGHT PATROL.<br>NO FAULT FOUND. LIFT B NOT IN SERVICE.<br>LOCKER ROOM ROSTER, SLOT 17: <i>(blank)</i> — ASSIGNED TO 6417.', '事故报告 — 14 号楼。6417 号单位完成夜间巡逻。<br>未发现故障。B 号电梯未投入使用。<br>更衣室值班表，第 17 格：<i>（空白）</i>——分配给 6417。'],
   recordPct: ['RECORD {0}%', '记录完整度 {0}%'],
   rankD: ['INCOMPLETE RECORD', '记录不完整'],
-  endBody: ['UNIT 4417 ENTERED LIFT B.<br>LIFT B HAS NOT BEEN IN SERVICE SINCE 2019.<br>TANAKA K. — STILL MISSING.', '4417 号单位进入了 B 号电梯。<br>B 号电梯自 2019 年起就已停用。<br>田中 K. — 仍然下落不明。'],
+  endBody: ['UNIT 6417 ENTERED LIFT B.<br>LIFT B HAS NOT BEEN IN SERVICE SINCE 2019.<br>TANAKA K. — STILL MISSING.', '6417 号单位进入了 B 号电梯。<br>B 号电梯自 2019 年起就已停用。<br>田中 K. — 仍然下落不明。'],
   endStats: ['TIME {0} · MISTAKES {1} · TAPES {2}/{T} · CLUES {3}/{4} · HINTS {5} · {6}', '用时 {0} · 失误 {1} · 录音带 {2}/{T} · 线索 {3}/{4} · 提示 {5} · {6}'],
   rank: ['RANK', '评级'],
   best: ['BEST', '最佳'],
@@ -156,7 +156,7 @@ const S = {
   // title
   newGame: ['NEW RECORDING', '开始新录像'],
   cont: ['CONTINUE', '继续录像'],
-  tagline: ['The power is out. Three fuses are hidden behind locks, valves and invisible ink.<br>Restore the breaker in corridor A and leave by lift B.', '停电了。三枚保险丝藏在密码锁、阀门和隐形墨水背后。<br>修好 A 走廊的配电箱，乘 B 号电梯离开。'],
+  tagline: ['The power is out. Three fuses are hidden behind locks, valves and invisible ink.<br>Restore the breaker in the west wing and leave by lift B.', '停电了。三枚保险丝藏在密码锁、阀门和隐形墨水背后。<br>修好西廊的配电箱，乘 B 号电梯离开。'],
   keys: ['WASD move · SHIFT run · MOUSE look<br>E interact · F flashlight · Q UV lamp · TAB field log<br>H radio dispatch · R play back the bodycam<br>Headphones recommended', 'WASD 移动 · SHIFT 奔跑 · 鼠标 环顾<br>E 交互 · F 手电筒 · Q 紫外线灯 · TAB 巡逻记录<br>H 呼叫调度 · R 回放记录仪<br>建议佩戴耳机'],
   // settings labels
   sSens: ['Mouse sensitivity', '鼠标灵敏度'],
@@ -175,10 +175,10 @@ const S = {
   introPress: ['PRESS ANY KEY', '按任意键继续'],
   introPresents: ['PRESENTS', '出 品'],
   introHold: ['HOLD TO SKIP', '按住跳过'],
-  introUnit: ['UNIT 4417 · NIGHT PATROL', '4417 号 · 夜间巡逻'],
-  introBriefT: ['BRIEFING · 21 NOV · 02:51', '行动简报 · 11月21日 · 02:51'],
-  introLead: ['Unit 4417. Block 14 has lost power. The night guard has not answered since his 02:05 radio check.<br>Go in, restore the breaker, and find out what happened. Your bodycam records everything.',
-    '4417 号。14 号楼停电了。夜班保安从 02:05 那次例行通话之后就再没应答。<br>进去，恢复配电，查清发生了什么。你的执法记录仪会录下一切。'],
+  introUnit: ['UNIT 6417 · NIGHT PATROL', '6417 号 · 夜间巡逻'],
+  introBriefT: ['BRIEFING · 21 JAN · 02:51', '行动简报 · 1月21日 · 02:51'],
+  introLead: ['Unit 6417. Block 14 has lost power. The night guard has not answered since his 02:05 radio check.<br>Go in, restore the breaker, and find out what happened. Your bodycam records everything.',
+    '6417 号。14 号楼停电了。夜班保安从 02:05 那次例行通话之后就再没应答。<br>进去，恢复配电，查清发生了什么。你的执法记录仪会录下一切。'],
   introC1: ['LOOK|Flashlight and UV lamp. Some writing only shows under UV. Batteries run down.', '观察|手电和紫外线灯。有些字只在紫外线下显形。电池会耗尽。'],
   introC1k: ['F|Q', 'F|Q'],
   introC2: ['DEDUCE|Codes hide on paper, on clocks, on the monitors. Clues go into your field log. Think, don\'t guess.', '推理|密码藏在纸上、钟上、监控里。线索会自动记进巡逻记录。靠推理，别乱试。'],
@@ -210,7 +210,7 @@ const S = {
   saveImport: ['IMPORT SAVE', '导入存档'],
   saveNone: ['No save to export.', '没有可导出的存档。'],
   saveImported: ['Save imported. Choose CONTINUE on the title screen.', '存档已导入。在标题页选择“继续录像”。'],
-  saveBad: ['That file is not a THE HALL save.', '这个文件不是 THE HALL 的存档。'],
+  saveBad: ['That file is not a DO NOT BOARD save.', '这个文件不是《请勿乘坐》的存档。'],
   low: ['LOW', '低'], medium: ['MEDIUM', '中'], high: ['HIGH', '高'],
   on: ['ON', '开'], off: ['OFF', '关'],
   logT: ['FIELD LOG', '巡逻记录'],
@@ -229,8 +229,8 @@ const S = {
   c_uv409: ['Locker 17 combination: 4 · 0 · 9.', '17 号柜挂锁密码：4 · 0 · 9。'],
   c_restart: ['Restart procedure: pump lever first (main needs pump pressure); branch circuits only after the main is live.', '复位规程：先合泵的闸（主闸需要泵压）；主闸通电后才能合支路。'],
   c_uvCab: ['Breaker lever order: C → A → B.', '配电箱拉闸顺序：C → A → B。'],
-  c_timeSheet: ['Dispatch desk: six events from 11/21 to put in order, each with the clock that saw it.', '调度台：11/21 的六件事要排出先后，每件都注明是哪个钟记下的。'],
-  c_radioLog: ['Radio log: Tanaka checked in at 02:05. Call-out to unit 4417 at 02:44.', '无线电日志：田中 02:05 报平安。02:44 呼叫 4417。'],
+  c_timeSheet: ['Dispatch desk: six events from 01/21 to put in order, each with the clock that saw it.', '调度台：01/21 的六件事要排出先后，每件都注明是哪个钟记下的。'],
+  c_radioLog: ['Radio log: Tanaka checked in at 02:05. Call-out to unit 6417 at 02:44.', '无线电日志：田中 02:05 报平安。02:44 呼叫 6417。'],
   c_pumpLog: ['Pump 07 controller: mains lost 02:14, auto start 02:16, no operator.', '07 号泵控制器：02:14 断电，02:16 自动启动，无人操作。'],
   c_camFast: ['The dispatch wall clock is still running. The bodycam reads 15 minutes ahead of it. REC started at 02:51 by the camera.', '调度室的挂钟还在走。记录仪比它快 15 分钟。按记录仪的钟，录像是 02:51 开始的。'],
   c_timeline: ['The night, in order: radio check, locker 23, the trip, pump 07 — then you arrived, before anyone called you.', '那一夜的顺序：报平安、23 号柜、跳闸、07 号泵——然后你到了，在任何人呼叫你之前。'],
@@ -255,17 +255,17 @@ export function tr(key: Key, ...args: (string | number)[]) {
 
 // Paper notes: keyed by their first English line.
 const NOTES_ZH: Record<string, string[]> = {
-  'INCIDENT REPORT — BLK 14': ['事故报告 — 14 号楼', '', 'A 回路跳闸，11/18。', '停电 41 分钟。', '', '注意：A 回路上的挂钟', '会在跳闸时停走，事后', '不会被重新校准。别动它们。', '', '— 设施部'],
-  'NIGHT LOG — 11/19': ['夜班日志 — 11/19', '', '配电箱又跳闸了。需要', '3 枚保险丝。备用的：', '', ' 1 — 墙内保险箱，就在这间。', '     密码 = 停电的时间。', ' 2 — 掉进了泵房的集水坑。', '     把水排掉。', ' 3 — 锁在警备室里。', '', '门禁卡在田中那里。'],
+  'INCIDENT REPORT — BLK 14': ['事故报告 — 14 号楼', '', 'A 回路跳闸，01/18。', '停电 41 分钟。', '', '注意：A 回路上的挂钟', '会在跳闸时停走，事后', '不会被重新校准。别动它们。', '', '— 设施部'],
+  'NIGHT LOG — 01/19': ['夜班日志 — 01/19', '', '配电箱又跳闸了。需要', '3 枚保险丝。备用的：', '', ' 1 — 墙内保险箱，就在这间。', '     密码 = 停电的时间。', ' 2 — 掉进了泵房的集水坑。', '     把水排掉。', ' 3 — 锁在警备室里。', '', '门禁卡在田中那里。'],
   'PUMP 07 — MAINT.': ['07 号泵 — 检修', '', '集水坑又淹了。有人把一枚', '备用保险丝掉进去了。', '', '排水方法：把管压调到', '恰好 13 BAR。', '', '阀门每转四分之一圈：', '  红 +1 · 黄 +2 · 蓝 +4', '', '超过 16 泄压阀会爆开，', '所有阀门复位。'],
-  'SHIFT CHANGE — 11/20': ['交班 — 11/20', '', '田中一直没交还', '警备室的门禁卡。', '多半放在他的柜子里。', '', '他上了挂锁。当然是密码锁。', '他什么都用仓库里那支', '紫外线记号笔写。', '', '之后就没人见过田中。'],
+  'SHIFT CHANGE — 01/20': ['交班 — 01/20', '', '田中一直没交还', '警备室的门禁卡。', '多半放在他的柜子里。', '', '他上了挂锁。当然是密码锁。', '他什么都用仓库里那支', '紫外线记号笔写。', '', '之后就没人见过田中。'],
   'BREAKER — RESTART PROCEDURE': ['配电箱 — 复位规程', '', '1. 07 号泵没有压力时，', '   主闸合不上。', '   （先合泵的闸。）', '', '2. 支路只能合到', '   已经通电的主闸上。', '', '拉闸下方有铭牌。', '顺序错误会整板跳闸——', '等它复位。'],
   'If you are reading this,': ['如果你在看这张纸条，', '电梯还能用。', '', '那盏灯我走到哪带到哪。', '照照墙。', '我给你留了路标。', '', '别坐 B 号电梯。', '— K.T.'],
   'TANAKA —': ['田中 —', '', '门禁卡在我的柜子里。', '密码写在墙上，', '跟我平时标记的方式一样。', '', 'B 号电梯今晚自己下来了。', '没有电。门开着。', '里面灯亮着。', '', '我去看看是谁叫的电梯。'],
   'STORAGE — CODE CHANGED': ['仓库 — 密码已更换', '', '有人一直偷电池。', '新密码我写在了', '楼下锅炉房的墙上。', '', '别再写在门上了。', '— 维修部 / B2'],
-  'RECONSTRUCTION — 11/21': ['还原 — 11/21', '交给公司。按先后排。', '每件都有自己的钟。', '', '1  07 号泵自动启动', '     （泵控制器）', '2  呼叫：4417', '     （无线电日志）', '3  A 回路跳闸', '     （停走的挂钟）', '4  23 号柜开着，CAM 05', '     （监控时间码）', '5  4417 到达，开始录像', '     （记录仪的钟）', '6  田中：最后一次报平安', '     （无线电日志）'],
-  'RADIO LOG — 11/21': ['无线电日志 — 11/21', '', '01:50  田中 — 开始巡逻', '02:05  田中 — 报平安，正常', '02:44  呼叫：4417', '       14 号楼，A 走廊', '', '（之后没有记录）'],
-  'PUMP 07 — CONTROLLER LOG': ['07 号泵 — 控制器记录', '', '11/21 02:14  主电源断开', '11/21 02:16  自动启动', '             （无人操作）', '11/21 02:16  压力正常'],
+  'RECONSTRUCTION — 01/21': ['还原 — 01/21', '交给公司。按先后排。', '每件都有自己的钟。', '', '1  07 号泵自动启动', '     （泵控制器）', '2  呼叫：6417', '     （无线电日志）', '3  A 回路跳闸', '     （停走的挂钟）', '4  23 号柜开着，CAM 05', '     （监控时间码）', '5  6417 到达，开始录像', '     （记录仪的钟）', '6  田中：最后一次报平安', '     （无线电日志）'],
+  'RADIO LOG — 01/21': ['无线电日志 — 01/21', '', '01:50  田中 — 开始巡逻', '02:05  田中 — 报平安，正常', '02:44  呼叫：6417', '       14 号楼，西廊', '', '（之后没有记录）'],
+  'PUMP 07 — CONTROLLER LOG': ['07 号泵 — 控制器记录', '', '01/21 02:14  主电源断开', '01/21 02:16  自动启动', '             （无人操作）', '01/21 02:16  压力正常'],
   'LOCKER ROSTER — NIGHT': ['更衣柜分配 — 夜班', 'ロッカー割当', '', '13  佐藤 H.', '14  —', '15  池田 M.', '16  —', '17  田中 K.', '18  森 S.', '19  —', '20  中村', '21  （坏了）', '22  —', '23  冈田', '24  —'],
 };
 export function noteLines(lines: string[]) {
@@ -275,12 +275,12 @@ export function noteLines(lines: string[]) {
 
 // Cassette tapes: [speaker, line] pairs with per-line durations.
 export const TAPES: { title: [string, string]; lines: [number, string, string][] }[] = [
-  { title: ['TAPE 1 — TANAKA, 11/18', '录音带 1 — 田中，11/18'], lines: [
-    [4, 'Night shift, eighteenth. Breaker in A tripped again. Lights out, clocks stopped.', '十八号夜班。A 走廊的配电箱又跳闸了。灯灭了，钟也停了。'],
+  { title: ['TAPE 1 — TANAKA, 01/18', '录音带 1 — 田中，01/18'], lines: [
+    [4, 'Night shift, eighteenth. Breaker in A tripped again. Lights out, clocks stopped.', '十八号夜班。西廊的配电箱又跳闸了。灯灭了，钟也停了。'],
     [4.5, 'Maintenance says lift B is "under inspection". Has been for years. [a lift chime, far away]', '维修部说 B 号电梯"在检修"。检修了好几年了。【远处，电梯"叮"了一声】'],
     [3.5, 'Maintenance says the block sits on the old substation. Whatever. The pay is good.', '维修部说这栋楼盖在旧变电站上面。无所谓。工资高。'],
   ] },
-  { title: ['TAPE 2 — TANAKA, 11/18', '录音带 2 — 田中，11/18'], lines: [
+  { title: ['TAPE 2 — TANAKA, 01/18', '录音带 2 — 田中，01/18'], lines: [
     [4, 'Pump seven started by itself again. Nobody\'s been in there all night.', '七号泵又自己启动了。整晚都没人进去过。'],
     [4.5, 'Old building, old pumps. Pressure relay must be going. That\'s all it is.', '楼老了，泵也老了。大概是压力继电器坏了。就这么回事。'],
     [4, 'Funny thing is, it only ever starts when the lights go out.', '奇怪的是，它只在灯灭的时候启动。'],
@@ -291,14 +291,14 @@ export const TAPES: { title: [string, string]; lines: [number, string, string][]
     [4.5, 'Storage codes are changed weekly and posted in the B2 plant room.', '仓库密码每周更换，张贴在 B2 设备间。'],
     [3.5, 'Do not use lift B. Do not answer lift B.', '不要使用 B 号电梯。不要回应 B 号电梯。'],
   ] },
-  { title: ['TAPE 4 — TANAKA, 11/19', '录音带 4 — 田中，11/19'], lines: [
+  { title: ['TAPE 4 — TANAKA, 01/19', '录音带 4 — 田中，01/19'], lines: [
     [4, 'Figured it out. It\'s Sato, from the day crew. He stays late.', '我想明白了。是佐藤，白班的。他总是留得很晚。'],
     [4.5, 'He pulls the A breaker on his three o\'clock round, then laughs about it over coffee.', '他三点巡逻的时候去拉 A 回路的闸，然后喝咖啡的时候拿这事说笑。'],
     [4, 'The clocks, the pump, the lift noise. All Sato. Has to be.', '挂钟、水泵、电梯的声音。全是佐藤。肯定是。'],
   ] },
-  { title: ['TAPE 5 — TANAKA, 11/17', '录音带 5 — 田中，11/17'], lines: [
+  { title: ['TAPE 5 — TANAKA, 01/17', '录音带 5 — 田中，01/17'], lines: [
     [4, 'You\'re by the lift again. I can see you on camera four. Go home.', '你又站在电梯那边了。我在四号监控里看得见你。回家吧。'],
-    [4.5, 'Dispatch gave me a callsign today. Four-four-one-seven. Said the last one quit.', '调度今天给了我一个呼号。4417。说上一个辞职了。'],
+    [4.5, 'Dispatch gave me a callsign today. Six-four-one-seven. Said the last one quit.', '调度今天给了我一个呼号。6417。说上一个辞职了。'],
     [3.5, 'Seventeenth. Or the twentieth. The clock in room one says it doesn\'t matter.', '十七号。也可能是二十号。1 号房的钟说这不重要。'],
   ] },
   { title: ['TAPE 6 — TANAKA, ??/??', '录音带 6 — 田中，??/??'], lines: [
@@ -308,20 +308,20 @@ export const TAPES: { title: [string, string]; lines: [number, string, string][]
     [3.5, '...it\'s going up. There is no up.', '……它在往上走。上面什么都没有。'],
   ] },
   { title: ['TAPE 7 — DISPATCH ARCHIVE, 2019', '录音带 7 — 调度存档，2019'], lines: [
-    [4, 'DISPATCH: 4417, alarm on Block 14 again. Corridor A.', '调度：4417，14 号楼又报警了。A 走廊。'],
-    [4, '4417: Copy. Power\'s out. Heading for the breaker.', '4417：收到。停电了。我去配电箱。'],
-    [4.5, '4417: ...Lift B is open. There\'s light inside.', '4417：……B 号电梯开着。里面有光。'],
-    [3.5, 'DISPATCH: 4417, respond. [static] 4417?', '调度：4417，请回答。【杂音】4417？'],
+    [4, 'DISPATCH: 6417, alarm on Block 14 again. West wing.', '调度：6417，14 号楼又报警了。西廊。'],
+    [4, '6417: Copy. Power\'s out. Heading for the breaker.', '6417：收到。停电了。我去配电箱。'],
+    [4.5, '6417: ...Lift B is open. There\'s light inside.', '6417：……B 号电梯开着。里面有光。'],
+    [3.5, 'DISPATCH: 6417, respond. [static] 6417?', '调度：6417，请回答。【杂音】6417？'],
     [4.5, 'DISPATCH: Logging the post as vacant. Next shift takes the callsign.', '调度：该岗位记为空缺。下一班沿用这个呼号。'],
   ] },
 ];
 
 export const DISPATCH: [number, string, string][] = [
-  [3.5, 'DISPATCH: 4417, alarm on Block 14 again. Corridor A.', '调度：4417，14 号楼又报警了。A 走廊。'],
+  [3.5, 'DISPATCH: 6417, alarm on Block 14 again. West wing.', '调度：6417，14 号楼又报警了。西廊。'],
   [4, 'DISPATCH: Power\'s out on that floor. Fix the breaker, call it in.', '调度：那层停电了。修好配电箱，然后报告。'],
   [4, 'DISPATCH: Night log should be in room one. Tanaka left notes everywhere.', '调度：夜班日志应该在 1 号房。田中到处都留了纸条。'],
   [4, 'DISPATCH: Keep the bodycam rolling. Corporate wants the footage.', '调度：记录仪别关。公司要录像。'],
-  [3, '4417: Copy. ...Door just locked behind me.', '4417：收到。……身后的门刚锁上了。'],
+  [3, '6417: Copy. ...Door just locked behind me.', '6417：收到。……身后的门刚锁上了。'],
 ];
 export function pick(pair: readonly [string, string] | [number, string, string]) {
   if (pair.length === 3) return settings.lang === 'en' ? pair[1] : pair[2];

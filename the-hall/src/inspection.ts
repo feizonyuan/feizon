@@ -27,7 +27,7 @@ export function buildInspection(g: Game) {
     new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(0.35, 0.35, 0.33), roughness: 0.8 }));
   plate.position.set(-1.585, 1.5, -46.0); plate.rotation.y = Math.PI / 2; L.root.add(plate);
   const signNormal = (L.liftSign.material as THREE.MeshStandardMaterial).map!;
-  const signOdd = T.warningSign('LIFT 4417', '関係者以外立入禁止');
+  const signOdd = T.warningSign('LIFT 6417', '関係者以外立入禁止');
   const lampGreen = L.liftLamp.emissiveBase!.clone(), lightGreen = L.liftLamp.light.color.clone();
   const red = new THREE.Color('#ff3a2a');
   let applied: Change | '' = '';

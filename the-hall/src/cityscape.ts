@@ -222,7 +222,7 @@ export function buildCity(scene: THREE.Scene) {
     const z = b.z[0] + (b.z[1] - b.z[0]) * rnd();
     const x = -15 + rnd() * 210;
     if (x < 6 && z > -100) continue; // keep the corner open (overlaps the west set)
-    if (b.top[1] > 0 && z > -150 && x > 4 && x < 52) continue; // avenue in front of corridor B
+    if (b.top[1] > 0 && z > -150 && x > 4 && x < 52) continue; // avenue in front of the east wing
     towers.push({ x, z, w, d, top: b.top[0] + rnd() * (b.top[1] - b.top[0]), style: Math.floor(rnd() * 3), face: 'z', dist: -z });
   }
   // the two hero towers: one per view, with a hologram on top

@@ -46,7 +46,7 @@ function poster(kind: number) {
     g.fillStyle = '#6b6b6b'; g.beginPath(); g.arc(180, 220, 52, 0, PI * 2); g.fill(); g.fillRect(105, 280, 150, 75);
     txt('TANAKA KENJI · 田中健二', W / 2, 382, 22, '#141414', 700);
     txt('SECURITY / NIGHT SHIFT', W / 2, 410, 18, '#141414', 700);
-    txt('LAST SEEN: CORRIDOR B, 02:40', W / 2, 440, 16, '#141414', 400);
+    txt('LAST SEEN: EAST WING, 02:40', W / 2, 440, 16, '#141414', 400);
     txt('見かけた方はご連絡ください', W / 2, 474, 18, '#b01818', 700);
   } else if (kind === 1) { // curfew PSA
     g.fillStyle = '#101418'; g.fillRect(0, 0, W, H);

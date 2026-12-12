@@ -1,6 +1,6 @@
-# THE HALL — working rules
+# DO NOT BOARD 《请勿乘坐》 (formerly THE HALL) — working rules
 
-Browser horror-puzzle game: Vite + TypeScript + three.js (`three/webgpu`, TSL), no external assets.
+Browser horror-puzzle game (renamed from THE HALL; story set in January 2027, unit 6417, NOCTA KR-7 bodycam, west/east wing; localStorage keys keep the old `thehall.*` names so saves still load): Vite + TypeScript + three.js (`three/webgpu`, TSL), no external assets.
 Design source: the Drive doc 《THE HALL 扩建与落地计划（修正版）》. Progress log: `docs/PROGRESS.md`. Update it after each step.
 
 ## Commands
@@ -44,4 +44,4 @@ Design source: the Drive doc 《THE HALL 扩建与落地计划（修正版）》
 - **Performance.** Before/after numbers go in `docs/PERF.md`; `?alllights`, `?ownmats`, `?nomerge`, `?nocull` and `?nowarm` switch each optimisation off for comparison.
 - **New zone or puzzle.** Add a `skipTo` node in `debug.ts`, an assertion in `tests/flow.cjs`, and a reference camera in `SHOTS`.
 - **File size.** `game.ts` is still too big (the target is 400 lines per file). Put new systems in their own modules, as `hints.ts`, `director.ts` and `replay.ts` already are, rather than growing `game.ts`.
-- **Git.** Don't commit or push unless the user asks.
+- **Git.** Don't commit or push unless the user asks. Game changes go on a separate branch, never straight to `main`. Test them on that branch's preview deploy; merge into `main` (production) only once they are final, and only with the user's approval.

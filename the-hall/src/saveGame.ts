@@ -57,6 +57,6 @@ export function load(g: Game, d: SaveData) {
   g.rig.reset(d.checkpoint.x, d.checkpoint.z, d.checkpoint.yaw, d.checkpoint.y ?? 0);
   const zone = zoneOf(d.checkpoint.x, d.checkpoint.z, g.rig.ground + 1);
   g.lastZone = zone.id;
-  g.hud.setCamLabel(`CAM 02 / ${zone.label}`);
+  g.hud.setCamLabel(`BC-06 · ${zone.label}`);
   g.updateObjective();
 }

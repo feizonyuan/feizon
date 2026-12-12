@@ -109,7 +109,7 @@ function channelTex() {
   x.fillStyle = '#04120c'; x.fillRect(0, 0, 256, 176);
   x.fillStyle = '#5effa8'; x.font = '700 20px monospace';
   x.fillText('CH 1  BLOCK 14', 14, 34);
-  x.fillText('UNIT 4417', 14, 66);
+  x.fillText('UNIT 6417', 14, 66);
   x.fillStyle = '#ff5a3a'; x.fillText('● OPEN', 14, 98);
   x.fillStyle = '#2f8a5a'; for (let i = 0; i < 18; i++) x.fillRect(14 + i * 12, 150 - (i * 37 % 23), 8, 6 + (i * 37 % 23));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;

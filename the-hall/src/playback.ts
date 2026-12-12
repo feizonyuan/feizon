@@ -36,7 +36,7 @@ export function stopReplay(g: Game) {
   g.rig.yaw = g.rig.targetYaw = r.from.yaw; g.rig.pitch = g.rig.targetPitch = r.from.pitch;
   g.flashOn = r.flash; g.uvMode = r.uv;
   g.hud.setPlayback(false);
-  g.hud.setCamLabel(`CAM 02 / ${g.zoneHere().label}`);
+  g.hud.setCamLabel(`BC-06 · ${g.zoneHere().label}`);
   g.hud.subtitles([]);
   postUniforms.staticAmt.value = 0.6;
   g.lockGrace = 0.5;

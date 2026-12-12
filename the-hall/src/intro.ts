@@ -203,19 +203,19 @@ export function runIntro(): Promise<void> {
       const boot = el('div', 'boot', ''), tr2 = el('div', 'hudtr', ''), frame = el('div', 'frame', '<i></i><i></i><i></i><i></i>');
       stage.append(frame, boot, tr2);
       frame.classList.add('on');
-      const clock = () => { const d = new Date(Date.UTC(2026, 10, 21, 2, 51, Math.floor(performance.now() / 1000) % 60)); return `2026-11-21 ${d.toISOString().slice(11, 19)}`; };
+      const clock = () => { const d = new Date(Date.UTC(2027, 0, 21, 2, 51, Math.floor(performance.now() / 1000) % 60)); return `2027-01-21 ${d.toISOString().slice(11, 19)}`; };
       tr2.innerHTML = `<div>${clock()}</div><div class="dim">540P · ISO 800</div>`;
       const tick = setInterval(() => { if (tr2.isConnected) tr2.firstElementChild!.textContent = clock(); }, 250);
       const lines: [string, string, string][] = [
-        ['head', 'BODYCAM V3.2.1 — FIRMWARE 2019.04', ''],
-        ['', 'UNIT ............... ', '<span class="ok">4417</span>'],
+        ['head', 'NOCTA KR-7 — FIRMWARE 2019.04', ''],
+        ['', 'UNIT ............... ', '<span class="ok">6417</span>'],
         ['', 'SELF-TEST .......... ', '<span class="ok">OK</span>'],
         ['', 'IMAGE SENSOR ....... ', '<span class="ok">OK</span>'],
         ['', 'MICROPHONE ......... ', '<span class="ok">OK</span>'],
         ['', 'BATTERY ............ ', '<span class="ok">92%</span>'],
         ['', 'CLOCK SYNC ......... ', '<span class="bad">DRIFT +15 MIN</span>'],
         ['', 'STORAGE ............ ', '<span class="ok">1 FILE RECOVERED</span>'],
-        ['dim', 'DISPATCH LINK ...... ', 'BLOCK 14 / CORRIDOR A'],
+        ['dim', 'DISPATCH LINK ...... ', 'BLOCK 14 / WEST WING'],
       ];
       for (const [cls, a, b] of lines) {
         if (skipped) break;
@@ -240,8 +240,8 @@ export function runIntro(): Promise<void> {
       await wait(650);
       grain.classList.remove('burst');
       root.classList.add('letterbox');
-      const letters = [...'THE HALL'].map((c) => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
-      stage.innerHTML = `<div class="ttl"><h1>${letters}</h1><div class="streak"></div><div class="sub">BLOCK 14 · CORRIDOR A · 夜間巡回</div></div>`;
+      const letters = [...'DO NOT BOARD'].map((c) => `<span>${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+      stage.innerHTML = `<div class="ttl"><h1>${letters}</h1><div class="streak"></div><div class="sub">BLOCK 14 · WEST WING · 夜間巡回</div></div>`;
       await wait(40);
       const h = stage.querySelector('h1')!;
       h.classList.add('on'); sfx.boom();

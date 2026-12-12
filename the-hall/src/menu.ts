@@ -33,7 +33,7 @@ export class Menu {
     t.style.display = 'flex';
     const save = readSave();
     const best = readBest();
-    t.innerHTML = `<div class="glitchline"></div><h1>THE HALL</h1><p>BLOCK 14 · CORRIDOR A · 夜間巡回</p>
+    t.innerHTML = `<div class="glitchline"></div><h1>DO NOT BOARD</h1><p>BLOCK 14 · WEST WING · 夜間巡回</p>
       <p class="small">${tr('tagline')}</p>`;
     const menu = document.createElement('div'); menu.className = 'menu';
     menu.append(
@@ -97,7 +97,7 @@ export class Menu {
         if (!txt) { msg.textContent = tr('saveNone'); return; }
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
-        a.download = `the-hall-save-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `do-not-board-save-${new Date().toISOString().slice(0, 10)}.json`;
         a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }),
       this.btn(tr('saveImport'), () => {
@@ -118,7 +118,7 @@ export class Menu {
         if (!txt) { msg.textContent = tr('telNone'); return; }
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
-        a.download = `the-hall-playtest-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `do-not-board-playtest-${new Date().toISOString().slice(0, 10)}.json`;
         a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }),
       this.btn(tr('telClear'), () => { clearTelemetry(); msg.textContent = tr('telCleared'); }),

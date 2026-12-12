@@ -14,15 +14,15 @@ export class Hud {
   private msg: HTMLElement;
   private note: HTMLElement;
   private camLabel: HTMLElement;
-  private start = new Date(2026, 10, 21, 2, 51, 18).getTime();
+  private start = new Date(2027, 0, 21, 2, 51, 18).getTime();
   private t0 = performance.now();
   private msgTimer = 0;
 
   constructor() {
     this.root = document.getElementById('hud')!;
     this.root.innerHTML = `
-      <div class="tl">BODYCAM V3.2.1<br>UNIT 4417</div>
-      <div class="tr"><span class="rec"><i id="recdot"></i><span id="recword">REC</span></span><br><span id="clock"></span><br><span id="camlabel">CAM 02 / CORRIDOR A</span></div>
+      <div class="tl">NOCTA KR-7<br>UNIT 6417</div>
+      <div class="tr"><span class="rec"><i id="recdot"></i><span id="recword">REC</span></span><br><span id="clock"></span><br><span id="camlabel">BC-06 · WEST WING</span></div>
       <div class="bl"><span class="batt"><span class="battbody"><span id="battfill"></span></span><span class="battcap"></span></span> <span id="batt">92%</span> &nbsp;<span id="flashcnt"></span><br><span id="res"></span><br>FOV 110°<br>ISO 800</div>
       <div class="br"><div>L <span id="meterL" class="meter"></span></div><div>R <span id="meterR" class="meter"></span></div></div>
       <div id="objective"></div>

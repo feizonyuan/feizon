@@ -320,7 +320,7 @@ export class Game {
     const zone = this.zoneHere();
     if (this.state !== 'tour' && this.frozenShot < 0 && zone.id !== this.lastZone) {
       this.lastZone = zone.id;
-      this.hud.setCamLabel(`CAM 02 / ${zone.label}`);
+      this.hud.setCamLabel(`BC-06 · ${zone.label}`);
       if (this.diff.hints) this.updateObjective();
       this.save();
     }

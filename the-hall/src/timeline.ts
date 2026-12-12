@@ -1,13 +1,13 @@
 // P8 — timeline reconstruction at the dispatch desk (plan §4, simplified version).
 //
-// A sheet on the desk lists six events from 11/21, scrambled, each with the clock that recorded it
+// A sheet on the desk lists six events from 01/21, scrambled, each with the clock that recorded it
 // but not the time. The times are out in the building:
 //   6 Tanaka's last radio check  02:05  radio log (this desk)
 //   4 locker 23 open on CAM 05   02:12  CCTV stamp (security monitors)
 //   3 circuit A trips            02:14  every stopped wall clock
 //   1 pump 07 auto-start         02:16  pump controller log (pump room)
-//   5 4417 arrives, REC starts   02:51 by the bodycam clock - which runs 15 min fast: 02:36
-//   2 call-out to unit 4417      02:44  radio log
+//   5 6417 arrives, REC starts   02:51 by the bodycam clock - which runs 15 min fast: 02:36
+//   2 call-out to unit 6417      02:44  radio log
 // The dispatch wall clock is on the L1 circuit and still running; next to the HUD it shows the camera
 // is fast. Without that correction the second group comes out wrong: you were here before the call.
 //
@@ -27,18 +27,18 @@ const CLOCK = new THREE.Vector3(3.02, L1_Y + 2.55, -27.3);
 export function buildTimelineProps(L: Level) {
   const Y = L1_Y;
   L.notes.push({ mesh: L.makeNote(3.85, Y + 0.785, -28.15, 0.1), clue: 'timeSheet', lines: [
-    'RECONSTRUCTION — 11/21', 'For corporate. In order.', 'Each has its own clock.', '',
-    '1  Pump 07 auto-start', '     (pump controller)', '2  Call-out: unit 4417', '     (radio log)',
+    'RECONSTRUCTION — 01/21', 'For corporate. In order.', 'Each has its own clock.', '',
+    '1  Pump 07 auto-start', '     (pump controller)', '2  Call-out: unit 6417', '     (radio log)',
     '3  Circuit A trips', '     (stopped wall clocks)', '4  Locker 23 open, CAM 05', '     (CCTV stamp)',
-    '5  4417 arrives, REC on', '     (bodycam clock)', '6  Tanaka: last radio check', '     (radio log)' ] });
+    '5  6417 arrives, REC on', '     (bodycam clock)', '6  Tanaka: last radio check', '     (radio log)' ] });
   L.notes.push({ mesh: L.makeNote(3.85, Y + 0.812, -29.5, -0.15), clue: 'radioLog', lines: [
-    'RADIO LOG — 11/21', '', '01:50  T. — round start', '02:05  T. — radio check, OK', '02:44  CALL-OUT: UNIT 4417', '       BLOCK 14, CORRIDOR A', '', '(no further entries)' ] });
+    'RADIO LOG — 01/21', '', '01:50  T. — round start', '02:05  T. — radio check, OK', '02:44  CALL-OUT: UNIT 6417', '       BLOCK 14, WEST WING', '', '(no further entries)' ] });
   // pump 07 controller on the pump room's east wall, its event log on top
   L.box(L.mats.darkMetal, 7.85, 8.2, 0.95, 1.5, -23.0, -23.6, { collide: true });
   const lcd = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.9, 0.4) });
   L.box(lcd, 7.84, 7.85, 1.25, 1.35, -23.15, -23.45);
   L.notes.push({ mesh: L.makeNote(8.02, 1.505, -23.3, 0.1), clue: 'pumpLog', lines: [
-    'PUMP 07 — CONTROLLER LOG', '', '11/21 02:14  MAINS LOST', '11/21 02:16  AUTO START', '             (no operator)', '11/21 02:16  PRESSURE OK' ] });
+    'PUMP 07 — CONTROLLER LOG', '', '01/21 02:14  MAINS LOST', '01/21 02:16  AUTO START', '             (no operator)', '01/21 02:16  PRESSURE OK' ] });
 }
 
 export function wireTimeline(g: Game) {
