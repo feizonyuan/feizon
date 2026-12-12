@@ -47,6 +47,7 @@ async function playChain() {
   const use = (x, z, tx, ty, tz, y = 0) => { const p = look(x, z, tx, ty, tz, y); key('KeyE'); return p; };
   const type = (s) => { for (const c of s) key(/\d/.test(c) ? 'Digit' + c : 'Key' + c); step(1.2); };
 
+  ok('lift B taped shut at the start', L.tapeX.visible && !L.tapeTorn.visible);
   // dispatcher hints: tiered, spaced out in time
   key('KeyH'); ok('hint tier 1 given', g.flags['hint.log'] === 1, JSON.stringify(g.flags));
   key('KeyH'); ok('hint tier 2 waits', g.flags['hint.log'] === 1);
@@ -189,6 +190,7 @@ async function playChain() {
   ok('fuse tags archived', ['fuseI', 'fuseII', 'fuseIII'].every((c) => g.clues.has(c)), [...g.clues]);
   g.rig.reset(-0.6, -46, 0); step(1);
   ok('walking into the car is not the ending', g.state === 'play', g.state);
+  ok('tape torn once the shutter went up', !L.tapeX.visible && L.tapeTorn.visible);
   use(-0.3, -45.6, 0.37, 1.3, -45.6); ok('car panel opens', g.padCode !== null, prompt());
   type('147'); step(4); ok('car panel: wrong order refused', g.state === 'play' && !g.flags.liftCode);
   type('417'); step(3); // the panel stays open after a wrong code

@@ -253,4 +253,10 @@
 - 区域 CORRIDOR A / B → WEST WING 西廊 / EAST WING 东廊（zone id 不变）；HUD 机位 "CAM 02 / X" → "BC-06 · X"，监控画面仍是 CAM 0x。
 - 日期 11/17–11/21 → 01/17–01/21（2027 年），只换月份，避开 02/14 和 02:14 混淆；所有谜题答案和时间不变。
 - 存档 localStorage 键沿用 thehall.*，旧存档照常读取。
-- 开场画面（吊灯 → 日光灯管、瓷砖墙）还没改，要先装依赖跑 npm run check 和截图。
+- 开场画面重做（`corridorBuilder.ts`）：西廊六盏圆罩吊灯换成吸顶双管日光灯（冷白、灯架、端盖，灯数和第 4 盏闪烁不变）；
+  右墙素墙段和入口后墙下半截贴釉面瓷砖（新纹理 `tileWall`：15 cm 砖、脏灰缝、地面往上的污渍和水痕、少量崩角），上沿压一道水泥线脚。
+  起点视野里新增一块吊牌"LIFT B ↑ · 停用中 · 请勿乘坐"（背面"↓ EXIT"）。
+  B 号电梯：卷帘门上方加背光 B 字牌（红圈 B + 请勿乘坐 DO NOT BOARD，`liftMarkTex`），门前交叉拉了警戒带（`cautionTape`）；第一次卷帘升起时警戒带被扯断，只剩两头垂着。
+  电梯在 44 m 外，起点画面里只是走廊尽头一个红点，靠吊牌交代；要真正"一眼看到"得把电梯挪近，没动。
+  flow 测试：开局警戒带完好、卷帘升起后断开；新增机位"LIFT B — SEALED"。check / check:static / check:shots 全部通过。
+- 仓库文件夹 the-hall → do-not-board：`netlify.toml` 的 base、itch 包名（`do-not-board-web-<版本>.zip`）跟着改。上面旧日志里的 the-hall 路径是当时的名字，不改。

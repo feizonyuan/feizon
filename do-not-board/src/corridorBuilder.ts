@@ -85,6 +85,8 @@ export class Level {
   liftLight!: THREE.PointLight;
   liftLamp!: FlickerLight;
   liftSign!: THREE.Mesh;
+  tapeX!: THREE.Group;
+  tapeTorn!: THREE.Group;
   liftLed!: THREE.MeshBasicMaterial;
   liftPos = new THREE.Vector3(-0.6, 1.2, -44.2);
   liftOpen = 0;
@@ -137,7 +139,7 @@ export class Level {
     this.buildFloor();
     this.buildWindows();
     this.buildCeilingDetails();
-    this.buildPendants();
+    this.buildTubes();
     this.buildRoom1();
     this.buildBrickSection();
     this.buildVending();
@@ -167,6 +169,7 @@ export class Level {
     t.metal = T.rustyMetal(51);
     t.darkMetal = T.rustyMetal(53, [34, 36, 38]);
     t.wood = T.woodTex(61);
+    t.tile = T.tileWall(101);
     const std = (map: THREE.Texture | null, tile: Tile, rough = 0.92, metal = 0, color = 0xffffff) => {
       const m = new THREE.MeshStandardMaterial({ map, roughness: rough, metalness: metal, color });
       m.userData.tile = tile;
@@ -181,6 +184,7 @@ export class Level {
     this.mats.darkMetal = std(t.darkMetal, { u: 1, v: 1 }, 0.45, 0.7);
     this.mats.black = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: 0.5, metalness: 0.6 });
     this.mats.wood = std(t.wood, { u: 1.2, v: 0.15 }, 0.95);
+    this.mats.tile = std(t.tile, { u: 1.2, v: 1.2 }, 0.42);
     this.mats.wet = new THREE.MeshStandardMaterial({ color: 0x1c2224, roughness: 0.25, metalness: 0.2 });
   }
 
@@ -220,6 +224,16 @@ export class Level {
     this.wall(this.mats.brick, 2.2, 2.6, -11, -17);
     this.wall(c, 2.2, 2.6, -17, -23);
     this.wall(c, 2.2, 2.6, -25, -36.3);
+    // glazed tile to shoulder height on the plain stretches, with a concrete cap
+    for (const [za, zb] of [[0.4, -6.2], [-8.2, -11], [-17, -23], [-25, -36.3]]) {
+      this.box(this.mats.tile, 2.17, 2.2, 0, 1.62, za, zb);
+      this.box(c, 2.15, 2.2, 1.62, 1.67, za, zb);
+    }
+    // and on the sealed back wall, either side of the door
+    for (const [xa, xb] of [[-2.2, -0.62], [0.62, 2.17]]) {
+      this.box(this.mats.tile, xa, xb, 0, 1.62, 0.37, 0.4);
+      this.box(c, xa, xb, 1.62, 1.67, 0.35, 0.4);
+    }
     // lintels
     this.box(c, 2.2, 2.6, 2.4, 3.6, -6.2, -8.2);
     this.box(c, 2.2, 2.6, 2.4, 3.6, -23, -25);
@@ -373,26 +387,25 @@ export class Level {
     this.root.add(brackets);
   }
 
-  buildPendants() {
-    const shadeMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2a, roughness: 0.5, metalness: 0.8, side: THREE.DoubleSide });
-    const cordMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  /** Ceiling fluorescents down the west wing: a steel batten with two bare tubes each. */
+  buildTubes() {
+    const housing = new THREE.MeshStandardMaterial({ color: 0xb9bcb6, roughness: 0.55, metalness: 0.5 });
     const zs = [-3, -9, -15, -21, -27, -33];
     zs.forEach((z, i) => {
       const g = new THREE.Group();
       g.position.set(0, 0, z);
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.75, 4), cordMat);
-      cord.position.y = 3.6 - 0.375; g.add(cord);
-      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.3, 0.2, 20, 1, true), shadeMat);
-      shade.position.y = 2.78; g.add(shade);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.06, 12), shadeMat);
-      cap.position.y = 2.89; g.add(cap);
-      const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#FFD28A').multiplyScalar(6) });
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), bulbMat);
-      bulb.position.y = 2.68; g.add(bulb);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 1.32), housing); box.position.y = 3.57; g.add(box);
+      const tubeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#E4F1FF').multiplyScalar(5) });
+      for (const x of [-0.05, 0.05]) {
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.2, 8), tubeMat);
+        tube.rotation.x = Math.PI / 2; tube.position.set(x, 3.51, 0); g.add(tube);
+      }
+      // end caps
+      for (const zz of [-0.62, 0.62]) { const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.03), housing); cap.position.set(0, 3.52, zz); g.add(cap); }
       this.root.add(g);
-      const l = new THREE.PointLight('#FFD28A', 16, 14, 2);
-      l.position.set(0, 2.6, z);
-      this.addLight(l, i === 3 ? 'flicker' : 'steady', bulbMat);
+      const l = new THREE.PointLight('#DCEBFF', 15, 14, 2);
+      l.position.set(0, 3.3, z);
+      this.addLight(l, i === 3 ? 'flicker' : 'steady', tubeMat);
     });
   }
 
@@ -765,6 +778,23 @@ export class Level {
     signMat.userData.dynamic = true;
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), signMat);
     sign.position.set(1.4, 2.0, -44.29); sign.userData.dynamic = true; this.root.add(sign); this.liftSign = sign;
+    // backlit B plate over the shutter: the first thing you can make out from the far end of the wing
+    const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.875), new THREE.MeshBasicMaterial({ map: T.liftMarkTex(), color: new THREE.Color(4, 4, 4) }));
+    mark.position.set(-0.6, 3.1, -44.28); this.root.add(mark);
+    // barrier tape across the shutter; it tears the first time the shutter goes up
+    const tapeTex = T.cautionTape(); tapeTex.repeat.set(2, 1); // 16:1 texture on ~32:1 strips
+    const tapeMat = new THREE.MeshStandardMaterial({ map: tapeTex, roughness: 0.6, side: THREE.DoubleSide });
+    const strip = (len: number) => new THREE.Mesh(new THREE.PlaneGeometry(len, 0.08), tapeMat);
+    this.tapeX = new THREE.Group(); this.tapeX.userData.dynamic = true;
+    for (const [a, y] of [[0.62, 1.25], [-0.62, 1.25], [0.02, 1.7]] as [number, number][]) {
+      const t = strip(a === 0.02 ? 2.1 : 2.6); t.rotation.z = a; t.position.set(-0.6, y, -44.25); this.tapeX.add(t);
+    }
+    this.root.add(this.tapeX);
+    this.tapeTorn = new THREE.Group(); this.tapeTorn.userData.dynamic = true; this.tapeTorn.visible = false;
+    for (const [x, r] of [[-1.55, 0.2], [0.35, -0.25]] as [number, number][]) {
+      const t = strip(0.9); t.rotation.z = Math.PI / 2 + r; t.position.set(x, 1.5, -44.25); this.tapeTorn.add(t);
+    }
+    this.root.add(this.tapeTorn);
     void carMat;
   }
 
@@ -778,6 +808,12 @@ export class Level {
     exit.position.set(0, 2.45, 0.38); this.root.add(exit);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.3), new THREE.MeshStandardMaterial({ map: T.warningSign('WEST WING', 'SECTOR 4 — 夜間巡回'), roughness: 0.7 }));
     sign.rotation.y = 0; sign.position.set(-1.4, 1.7, 0.39); this.root.add(sign);
+    // hanging direction sign, the first thing in view: the lift at the far end is shut
+    const dir = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 0.03), [this.mats.black, this.mats.black, this.mats.black, this.mats.black,
+      new THREE.MeshStandardMaterial({ map: T.signTex(['LIFT B ↑', '停用中 · 请勿乘坐  OUT OF SERVICE'], '#18302a', '#e6e2d2'), roughness: 0.6 }),
+      new THREE.MeshStandardMaterial({ map: T.signTex(['↓ EXIT', '出口 · 夜間閉鎖'], '#18302a', '#e6e2d2'), roughness: 0.6 })]);
+    dir.position.set(0.35, 2.85, -6.0); this.root.add(dir); // +z face (the LIFT B side) looks back at the spawn
+    for (const x of [-0.35, 1.05]) { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.55, 4), this.mats.black); rod.position.set(x, 3.33, -6.0); this.root.add(rod); }
   }
 
   // ---------------------------------------------------------------- scattered debris
@@ -862,6 +898,7 @@ export class Level {
       this.liftOpen = Math.min(1, this.liftOpen + dt * 0.4);
       this.liftDoor.position.y = this.liftOpen * 2.3;
       if (this.liftOpen > 0.7) this.liftCollider.enabled = false;
+      if (this.tapeX.visible) { this.tapeX.visible = false; this.tapeTorn.visible = true; }
     }
     void sin;
   }

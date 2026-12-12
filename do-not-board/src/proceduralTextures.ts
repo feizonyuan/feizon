@@ -590,6 +590,67 @@ export function plateTex(title: string, rows: [string, string][], foot: string, 
   return toTexture(c, { repeat: false });
 }
 
+/** Glazed wall tile, 8 x 8 tiles per repeat (one repeat = 1.2 m): grout, grime rising from the floor, chips. */
+export function tileWall(seed = 101) {
+  const W = 512, H = 512, N = 8, cw = W / N;
+  const { c, ctx } = canvas(W, H);
+  const f = makeFbm(seed, 4, 5), streak = makeNoise(seed + 5, 48);
+  const rnd = mulberry32(seed * 7);
+  const shade: number[] = []; for (let i = 0; i < N * N; i++) shade.push(0.9 + rnd() * 0.14);
+  paint(ctx, W, H, (u, v, x, y) => {
+    const gx = x % cw, gy = y % cw;
+    const grout = gx < 3 || gy < 3;
+    const n = f(u, v), vv = 1 - v;
+    const cell = shade[Math.floor(y / cw) * N + Math.floor(x / cw)];
+    // glazed off-white with a faint green cast; grout is dark and dirty
+    let r = 164, g = 174, b = 160;
+    if (grout) { r = 70; g = 72; b = 66; } else { r *= cell; g *= cell; b *= cell; }
+    // edge bevel: tiles darken a touch toward their edges
+    if (!grout) { const e = Math.min(gx - 3, gy - 3, cw - gx, cw - gy); if (e < 4) { const k = 0.9 + e * 0.025; r *= k; g *= k; b *= k; } }
+    // grime: rises from the floor, runs down in streaks, blotchy everywhere
+    const dirt = Math.max(0, 0.45 - vv) * 1.5 + Math.max(0, streak(u, 0.5) - 0.55) * 1.4 * vv + (n - 0.42) * 0.55;
+    const k = 1 - Math.max(0, Math.min(0.75, dirt));
+    return [r * k, g * k * 1.0, b * k * 0.96];
+  });
+  // a few chipped or missing tiles showing grey render behind
+  for (let i = 0; i < 2; i++) {
+    const tx = Math.floor(rnd() * N) * cw + 3 + rnd() * 20, ty = Math.floor(rnd() * N) * cw + 3 + rnd() * 20;
+    ctx.fillStyle = 'rgba(88,86,80,0.9)';
+    ctx.beginPath(); ctx.moveTo(tx, ty);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, r0 = 6 + rnd() * 12; ctx.lineTo(tx + Math.cos(a) * r0, ty + Math.sin(a) * r0); }
+    ctx.closePath(); ctx.fill();
+  }
+  for (let i = 0; i < 6; i++) crack(ctx, rnd, rnd() * W, rnd() * H, 18 + rnd() * 30, 1, 'rgba(40,40,36,0.6)');
+  return toTexture(c);
+}
+
+/** Backlit floor plate over lift B: a big B, and the warning that became the game's name. */
+export function liftMarkTex() {
+  const W = 256, H = 320;
+  const { c, ctx } = canvas(W, H);
+  ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#ff3a1c'; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.arc(W / 2, 120, 92, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#ff3a1c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '900 150px "Arial Black", Arial, sans-serif'; ctx.fillText('B', W / 2, 128);
+  ctx.font = '700 34px "Noto Sans SC", "Noto Sans JP", sans-serif'; ctx.fillText('请勿乘坐', W / 2, 252);
+  ctx.font = '700 22px Arial, sans-serif'; ctx.fillText('DO NOT BOARD', W / 2, 292);
+  return toTexture(c, { repeat: false });
+}
+
+/** Barrier tape: yellow, black hazard ends, the warning repeated along it. */
+export function cautionTape() {
+  const W = 1024, H = 64;
+  const { c, ctx } = canvas(W, H);
+  ctx.fillStyle = '#e6c01c'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#121212';
+  for (let x = -H; x < W; x += 56) { ctx.beginPath(); ctx.moveTo(x, H); ctx.lineTo(x + 26, H); ctx.lineTo(x + 26 + H, 0); ctx.lineTo(x + H, 0); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle = '#e6c01c'; ctx.fillRect(0, 10, W, H - 20);
+  ctx.fillStyle = '#121212'; ctx.textBaseline = 'middle'; ctx.font = '900 26px "Noto Sans SC", Arial, sans-serif';
+  let x = 16; while (x < W) { ctx.fillText('请勿乘坐  DO NOT BOARD  ·', x, H / 2 + 1); x += 360; }
+  return toTexture(c);
+}
+
 export function keycardTex() {
   const { c, ctx } = canvas(256, 160);
   ctx.fillStyle = '#e8e8e2'; ctx.fillRect(0, 0, 256, 160);

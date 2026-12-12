@@ -43,6 +43,7 @@ export const SHOTS: { pos: [number, number, number]; yaw: number; pitch: number;
   { pos: [33.0, ROOF_Y + EYE, -25.0], yaw: Math.PI / 2 + 0.3, pitch: -0.05, label: 'BC-06 · ROOF' },
   { pos: [31.5, ROOF_Y + EYE, -22.0], yaw: -Math.PI / 2 - 0.35, pitch: -0.12, label: 'BC-06 · ROOF — FIRE ESCAPE' },
   { pos: [-0.55, EYE, -46.0], yaw: Math.PI / 2, pitch: -0.04, label: 'BC-06 · LIFT B — INSPECTION PLATE' },
+  { pos: [-0.3, EYE, -39.5], yaw: 0.05, pitch: 0.12, label: 'BC-06 · LIFT B — SEALED' },
 ];
 
 export function toggleTour(g: Game) {

@@ -1,6 +1,6 @@
-# Netlify build settings for THE HALL (the game lives in the-hall/)
+# Netlify build settings for DO NOT BOARD (the game lives in do-not-board/)
 [build]
-  base = "the-hall"
+  base = "do-not-board"
   command = "npm run build"
   publish = "dist"
 

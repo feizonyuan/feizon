@@ -1,5 +1,5 @@
 // itch.io package: production build, then dist/ zipped with index.html at the zip's root
-// (itch's HTML5 upload wants exactly that). Output: release/the-hall-web-<version>.zip (not in git).
+// (itch's HTML5 upload wants exactly that). Output: release/do-not-board-web-<version>.zip (not in git).
 // Then the build is checked in an itch-like iframe: tests/itch.cjs.
 const { execSync } = require('child_process');
 const fs = require('fs');
@@ -24,7 +24,7 @@ walk(DIST);
 const bytes = files.reduce((n, f) => n + fs.statSync(f).size, 0);
 
 fs.mkdirSync(OUT, { recursive: true });
-const zip = path.join(OUT, `the-hall-web-${version}.zip`);
+const zip = path.join(OUT, `do-not-board-web-${version}.zip`);
 fs.rmSync(zip, { force: true });
 try { execSync(`zip -r -q -X "${zip}" .`, { cwd: DIST }); }
 catch { console.error('the `zip` command is needed (or zip the contents of dist/ by hand, index.html at the root)'); process.exit(1); }
