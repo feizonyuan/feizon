@@ -395,7 +395,9 @@ export class Level {
       const g = new THREE.Group();
       g.position.set(0, 0, z);
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 1.32), housing); box.position.y = 3.57; g.add(box);
-      const tubeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#E4F1FF').multiplyScalar(5) });
+      // the far half of the wing is darker: one fitting is dead, the last one stutters, so lift B's red reads from the spawn
+      const dead = i === 4;
+      const tubeMat = new THREE.MeshBasicMaterial({ color: dead ? new THREE.Color(0.03, 0.03, 0.035) : new THREE.Color('#E4F1FF').multiplyScalar(5) });
       for (const x of [-0.05, 0.05]) {
         const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.2, 8), tubeMat);
         tube.rotation.x = Math.PI / 2; tube.position.set(x, 3.51, 0); g.add(tube);
@@ -403,9 +405,10 @@ export class Level {
       // end caps
       for (const zz of [-0.62, 0.62]) { const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.03), housing); cap.position.set(0, 3.52, zz); g.add(cap); }
       this.root.add(g);
-      const l = new THREE.PointLight('#DCEBFF', 15, 14, 2);
+      if (dead) return;
+      const l = new THREE.PointLight('#DCEBFF', i === 5 ? 9 : 15, 14, 2);
       l.position.set(0, 3.3, z);
-      this.addLight(l, i === 3 ? 'flicker' : 'steady', tubeMat);
+      this.addLight(l, i === 3 || i === 5 ? 'flicker' : 'steady', tubeMat);
     });
   }
 
@@ -767,10 +770,10 @@ export class Level {
     this.box(this.mats.black, 0.6, 0.8, 1.15, 1.45, -44.26, -44.3);
     this.liftLed = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.1, 0.05) });
     const led = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), this.liftLed); led.position.set(0.7, 1.38, -44.25); this.root.add(led);
-    // sickly lamp over the lift
-    const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#A8C96A').multiplyScalar(3) });
+    // red warning lamp over the lift while it is sealed (it turns green when the power comes back, actions.ts)
+    const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#FF3020').multiplyScalar(4) });
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.12), lampMat); lamp.position.set(-0.6, 2.8, -44.22); this.root.add(lamp);
-    this.liftLight = new THREE.PointLight('#A8C96A', 5, 9, 2);
+    this.liftLight = new THREE.PointLight('#FF3A24', 9, 12, 2);
     this.liftLight.position.set(-0.6, 2.5, -43.4);
     lampMat.userData.dynamic = true;
     this.liftLamp = this.addLight(this.liftLight, 'flicker', lampMat);
@@ -779,8 +782,8 @@ export class Level {
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), signMat);
     sign.position.set(1.4, 2.0, -44.29); sign.userData.dynamic = true; this.root.add(sign); this.liftSign = sign;
     // backlit B plate over the shutter: the first thing you can make out from the far end of the wing
-    const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.875), new THREE.MeshBasicMaterial({ map: T.liftMarkTex(), color: new THREE.Color(4, 4, 4) }));
-    mark.position.set(-0.6, 3.1, -44.28); this.root.add(mark);
+    const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.0), new THREE.MeshBasicMaterial({ map: T.liftMarkTex(), color: new THREE.Color(7, 4.5, 4.5) }));
+    mark.position.set(-0.6, 3.08, -44.28); this.root.add(mark);
     // barrier tape across the shutter; it tears the first time the shutter goes up
     const tapeTex = T.cautionTape(); tapeTex.repeat.set(2, 1); // 16:1 texture on ~32:1 strips
     const tapeMat = new THREE.MeshStandardMaterial({ map: tapeTex, roughness: 0.6, side: THREE.DoubleSide });

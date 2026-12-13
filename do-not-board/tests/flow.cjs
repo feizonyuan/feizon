@@ -48,6 +48,7 @@ async function playChain() {
   const type = (s) => { for (const c of s) key(/\d/.test(c) ? 'Digit' + c : 'Key' + c); step(1.2); };
 
   ok('lift B taped shut at the start', L.tapeX.visible && !L.tapeTorn.visible);
+  ok('lift B lamp red while sealed', L.liftLight.color.r > 0.9 && L.liftLight.color.g < 0.4);
   // dispatcher hints: tiered, spaced out in time
   key('KeyH'); ok('hint tier 1 given', g.flags['hint.log'] === 1, JSON.stringify(g.flags));
   key('KeyH'); ok('hint tier 2 waits', g.flags['hint.log'] === 1);
@@ -118,6 +119,7 @@ async function playChain() {
   use(0.6, -15.6, 2.0, 1.4, -15.6); ok('board refuses during reset', g.padCode === null);
   step(25); use(0.6, -15.6, 2.0, 1.4, -15.6); ok('board usable after reset', g.padCode !== null);
   type('CAB'); step(10); ok('power restored', g.powerRestored);
+  ok('lift B lamp green once powered', L.liftLight.color.g > L.liftLight.color.r);
   ok('lift opens', L.liftOpen > 0.7, L.liftOpen);
   ok('tape 6 appears after power', tape6());
   ok('lift indicator arrives', P.liftFloor === '1', P.liftFloor);

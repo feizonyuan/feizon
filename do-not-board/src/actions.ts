@@ -166,6 +166,7 @@ export function restorePower(g: Game, silent = false) {
   L.liftLed.color.setRGB(0.1, 3, 0.3);
   const t6 = L.pickups.find((p) => p.id === 'tape.6');
   if (t6 && !g.tapes.has(5)) t6.obj.visible = true;
+  L.liftLight.color.set('#A8C96A'); L.liftLamp.emissiveBase?.set('#A8C96A').multiplyScalar(3); // sealed red -> sickly green: it is live now (inspection.ts expects green)
   L.liftLight.intensity = 9;
   g.updateObjective();
   if (silent) { L.liftOpening = true; g.flags.liftArrived = true; return; }

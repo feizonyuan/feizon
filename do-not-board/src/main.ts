@@ -140,6 +140,9 @@ async function boot() {
 
   // ---------------------------------------------------------- title / menus
   let humsAdded = false;
+  // opening push: on a new game the view slowly narrows on lift B at the far end, then eases back
+  const PUSH_SECS = 7;
+  let pushLeft = 0;
   const startGame = (save: SaveData | null) => {
     menu.hideTitle();
     audio.start();
@@ -165,6 +168,7 @@ async function boot() {
       game.updateObjective();
       hud.message(tr('intro'), 5);
       game.playDispatch();
+      pushLeft = PUSH_SECS; // new game: a slow push down the wing towards lift B
     }
     telemetry.begin();
     rig.lock();
@@ -223,6 +227,7 @@ async function boot() {
   });
 
   // ---------------------------------------------------------- loop
+  const pushDir = new THREE.Vector3();
   let last = performance.now(), elapsed = 0;
   let fpsAcc = 0, fpsN = 0;
   const fpsEl = document.getElementById('fps');
@@ -238,6 +243,17 @@ async function boot() {
     if (game.state !== 'title' && game.state !== 'paused') {
       rig.update(dt);
       game.update(dt, t);
+      if (pushLeft > 0 && game.state === 'play') {
+        // narrow the view while the player still faces down the wing (-z), then hand it back
+        pushLeft = Math.max(0, pushLeft - dt);
+        const p = 1 - pushLeft / PUSH_SECS;
+        const ease = (x: number) => x * x * (3 - 2 * x);
+        const amt = p < 0.65 ? ease(p / 0.65) : 1 - ease((p - 0.65) / 0.35);
+        camera.getWorldDirection(pushDir);
+        const facing = Math.pow(Math.max(0, -pushDir.z), 6);
+        const fov = settings.fov - (settings.fov - 38) * amt * facing;
+        if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      }
     } else if (game.state === 'title') {
       // slow idle drift on the title screen
       camera.position.set(Math.sin(t * 0.1) * 0.15, EYE, -1.5);

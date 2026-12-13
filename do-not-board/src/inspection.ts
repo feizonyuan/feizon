@@ -28,7 +28,8 @@ export function buildInspection(g: Game) {
   plate.position.set(-1.585, 1.5, -46.0); plate.rotation.y = Math.PI / 2; L.root.add(plate);
   const signNormal = (L.liftSign.material as THREE.MeshStandardMaterial).map!;
   const signOdd = T.warningSign('LIFT 6417', '関係者以外立入禁止');
-  const lampGreen = L.liftLamp.emissiveBase!.clone(), lightGreen = L.liftLamp.light.color.clone();
+  // the lamp starts red while the lift is sealed and turns green with the power (actions.ts restorePower); P12 runs after that
+  const lightGreen = new THREE.Color('#A8C96A'), lampGreen = lightGreen.clone().multiplyScalar(3);
   const red = new THREE.Color('#ff3a2a');
   let applied: Change | '' = '';
 
