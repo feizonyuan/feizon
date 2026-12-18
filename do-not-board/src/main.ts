@@ -19,6 +19,7 @@ import { warmUp } from './warmup';
 import { ZoneCull } from './zoneCull';
 import { AutoQuality } from './autoQuality';
 import { Telemetry } from './telemetry';
+import { TitleMask } from './titleMask';
 
 const params = new URLSearchParams(location.search);
 
@@ -140,9 +141,13 @@ async function boot() {
 
   // ---------------------------------------------------------- title / menus
   let humsAdded = false;
-  // opening push: on a new game the view slowly narrows on lift B at the far end, then eases back
-  const PUSH_SECS = 7;
-  let pushLeft = 0;
+  // opening push: on a new game the view slowly narrows on lift B at the far end, the title sweeps
+  // across it as a text mask (titleMask.ts), then the view eases back
+  const PUSH_IN = 4.5, PUSH_OUT = 2.4;
+  let pushPhase: 'none' | 'in' | 'title' | 'out' = 'none', pushT = 0;
+  const titleMask = new TitleMask();
+  titleMask.scene = renderer.domElement;
+  if (import.meta.env.DEV || params.has('debug')) (window as any).__titleMask = titleMask;
   const startGame = (save: SaveData | null) => {
     menu.hideTitle();
     audio.start();
@@ -168,7 +173,7 @@ async function boot() {
       game.updateObjective();
       hud.message(tr('intro'), 5);
       game.playDispatch();
-      pushLeft = PUSH_SECS; // new game: a slow push down the wing towards lift B
+      pushPhase = 'in'; pushT = 0; // new game: a slow push down the wing towards lift B
     }
     telemetry.begin();
     rig.lock();
@@ -243,12 +248,16 @@ async function boot() {
     if (game.state !== 'title' && game.state !== 'paused') {
       rig.update(dt);
       game.update(dt, t);
-      if (pushLeft > 0 && game.state === 'play') {
-        // narrow the view while the player still faces down the wing (-z), then hand it back
-        pushLeft = Math.max(0, pushLeft - dt);
-        const p = 1 - pushLeft / PUSH_SECS;
-        const ease = (x: number) => x * x * (3 - 2 * x);
-        const amt = p < 0.65 ? ease(p / 0.65) : 1 - ease((p - 0.65) / 0.35);
+      if (pushPhase !== 'none' && game.state === 'play') {
+        // narrow the view while the player still faces down the wing (-z), hold it under the title, then hand it back
+        pushT += dt;
+        const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+        if (pushPhase === 'in' && pushT >= PUSH_IN) { pushPhase = 'title'; pushT = 0; titleMask.start(); }
+        if (pushPhase === 'title') titleMask.update(dt);
+        if (pushPhase === 'title' && titleMask.releasing) { pushPhase = 'out'; pushT = 0; }
+        if (pushPhase === 'out') titleMask.update(dt);
+        const amt = pushPhase === 'in' ? ease(pushT / PUSH_IN) : pushPhase === 'title' ? 1 : 1 - ease(pushT / PUSH_OUT);
+        if (pushPhase === 'out' && pushT >= PUSH_OUT && !titleMask.active) pushPhase = 'none';
         camera.getWorldDirection(pushDir);
         const facing = Math.pow(Math.max(0, -pushDir.z), 6);
         const fov = settings.fov - (settings.fov - 38) * amt * facing;

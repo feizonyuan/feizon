@@ -51,6 +51,8 @@ const S = {
   dock: ['[E] Charge bodycam battery', '[E] 给记录仪充电'],
   docked: ['Battery full.', '电量已充满。'],
   dispEmpty: ['Nobody at the desk. The channel light is on.', '调度台前没有人。通话灯亮着。'],
+  titleCard: ['DO NOT BOARD', '请勿乘坐'],
+  titleCardSub: ['BLOCK 14 · WEST WING · 01/21', 'DO NOT BOARD · 14 号楼 · 西廊'],
   sawSymbols: ['The board wasn\'t empty. Not on the tape.', '白板不是空的。录像里不是。'],
   dispBoard: ['DISPATCH: ...Board\'s been wiped. It wasn\'t when you walked in.', '调度：……白板被擦了。你进来的时候还不是这样。'],
   camFast: ['Wall clock {0}. Your camera says {1}.', '挂钟 {0}。你的记录仪显示 {1}。'],
